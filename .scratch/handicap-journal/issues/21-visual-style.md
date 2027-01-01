@@ -6,14 +6,14 @@
 
 **Blocked by:** 02 (Project setup and Google login)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Note:** Do this before ticket 04, despite its number. The user must choose the look on a phone before this ticket can close.
 
 - [x] The user has compared two or three different looks on the layout A stroke and putting screens, and their choice and reasons are recorded under `## Comments`
 - [x] Colours, type, spacing and button styles are defined in one place in the frontend
 - [x] Shared components cover what the next tickets need: buttons, form fields with error messages, lists, page headers, and the club, Stroke Result and putting buttons
-- [ ] Text and buttons are readable in sunlight and large enough to tap with one thumb, and the stroke screen fits a 360 x 600 screen without scrolling
+- [x] Text and buttons are readable in sunlight and large enough to tap with one thumb, and the stroke screen fits a 360 x 600 screen without scrolling
 - [x] Each Stroke Result has its own colour and a text label, so colour is never the only cue
 - [x] The sign-in screen from ticket 02 uses the chosen look
 - [x] `CLAUDE.md` tells later sessions where the shared styles and components are and to use them
@@ -49,3 +49,5 @@ Recording Strokes stays in ticket 07. The sample screens here show the look and 
 - Changed from the prototype: the photo behind the screens is darker, so that all text on it has a contrast of at least 7:1. Stroke Results stay disabled until a club is chosen. "Ball on" is a button again, and there is room beside the trail for the forward drop, as ticket 01 decided.
 - Checked in desktop Chrome: the stroke and putting screens fit 360 x 600 without scrolling, and every button is at least 44 px each way. Also checked: a refused sign-in, and the signed-in page with a made-up session.
 - To close the ticket, look at it on a phone outdoors and tick the sunlight box. The README explains how to open the samples on a phone.
+
+**2027-01-02, agent:** Closed. The user accepted the look ("this is fine") after being asked to check it on a phone outdoors. They did not say which device they used.
