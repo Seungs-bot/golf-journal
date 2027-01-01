@@ -7,6 +7,12 @@ import psycopg
 from fastapi.testclient import TestClient
 
 
+def make_first_admin(database_url: str, user_id: uuid.UUID) -> None:
+    """The step in the README. The API cannot do it."""
+    with psycopg.connect(database_url) as connection:
+        connection.execute("update users set is_admin = true where id = %s", [user_id])
+
+
 def test_who_can_appoint_admins(
     client: TestClient, database_url: str, sign_in: Callable[..., dict[str, str]]
 ) -> None:
@@ -18,10 +24,9 @@ def test_who_can_appoint_admins(
     def appoint(name: str, by: dict[str, str]) -> int:
         return client.put(f"/users/{ids[name]}/admin", headers=by).status_code
 
-    # Nobody can appoint the first Admin through the API. The README's SQL does it.
+    # Nobody can appoint the first Admin through the API.
     assert appoint("Ann Admin", by=ann) == 403
-    with psycopg.connect(database_url) as connection:
-        connection.execute("update users set is_admin = true where id = %s", [ids["Ann Admin"]])
+    make_first_admin(database_url, ids["Ann Admin"])
 
     assert client.get("/users", headers=ben).status_code == 403
     assert appoint("Ben Golfer", by=ben) == 403
@@ -78,8 +83,7 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     admin_id = uuid.uuid4()
     admin, golfer = sign_in(admin_id, "Ann Admin"), sign_in(uuid.uuid4(), "Ben Golfer")
     client.get("/me", headers=admin)
-    with psycopg.connect(database_url) as connection:
-        connection.execute("update users set is_admin = true where id = %s", [admin_id])
+    make_first_admin(database_url, admin_id)
 
     added = client.post("/courses", headers=admin, json=EXAMPLE_PARK)
     assert added.status_code == 201, added.text

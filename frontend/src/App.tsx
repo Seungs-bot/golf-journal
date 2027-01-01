@@ -7,7 +7,6 @@ import {
   useNavigate,
 } from 'react-router'
 import { api, type Schemas } from './api/client'
-import { LoadStatus } from './api/LoadStatus'
 import { useLoaded } from './api/useLoaded'
 import { auth, signInWithGoogle, useSession } from './auth'
 import { Admins } from './screens/Admins'
@@ -15,6 +14,7 @@ import { AddCourse, Course, EditCourse } from './screens/Course'
 import { Courses } from './screens/Courses'
 import { Button, ErrorAlert } from './ui/forms'
 import { Card, List, ListItem, Page, WelcomeScreen } from './ui/layout'
+import { LoadStatus } from './ui/LoadStatus'
 
 export default function App() {
   const session = useSession()

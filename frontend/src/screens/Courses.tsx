@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api/client'
-import { LoadStatus } from '../api/LoadStatus'
 import { useLoaded } from '../api/useLoaded'
 import { Button, Field } from '../ui/forms'
 import { Card, List, ListItem, Page } from '../ui/layout'
+import { LoadStatus } from '../ui/LoadStatus'
 
 const loadCourses = () => api.GET('/courses')
 

@@ -29,7 +29,10 @@ interface DraftRatings {
   slopeRating: string
 }
 
-const GENDERS = { men: 'Men', women: 'Women' }
+const GENDERS = [
+  { gender: 'men', heading: 'Men' },
+  { gender: 'women', heading: 'Women' },
+] as const
 
 /** All the details of a Course. Problems found when saving are shown beside their fields. */
 export function CourseForm({
@@ -49,7 +52,8 @@ export function CourseForm({
 }) {
   const [draft, setDraft] = useState(() => toDraft(course))
   const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState(false)
+  /** Why saving failed, if not because of the details. */
+  const [failure, setFailure] = useState<string>()
   /** What is wrong, by place, such as `holes.6.stroke_index`. */
   const [problems, setProblems] = useState<Record<string, string>>({})
   const hasProblems = Object.keys(problems).length > 0
@@ -60,23 +64,30 @@ export function CourseForm({
 
   const submit = async () => {
     setSaving(true)
-    setFailed(false)
+    setFailure(undefined)
     setProblems({})
     try {
       const { data, error } = await save(toDetails(draft))
       if (data) return onSaved(data)
-      // Other errors, such as no longer being an Admin, have text here instead of a list.
-      if (Array.isArray(error?.detail)) {
+      const detail: Schemas['ValidationError'][] | string | undefined =
+        error?.detail
+      if (Array.isArray(detail)) {
         setProblems(
           Object.fromEntries(
-            error.detail.map(({ loc, msg }) => [loc.slice(1).join('.'), msg]),
+            detail.map(({ loc, msg }) => [loc.slice(1).join('.'), msg]),
           ),
         )
       } else {
-        setFailed(true)
+        // Other refusals are text, such as that only an Admin can do this.
+        setFailure(detail ?? 'The Course could not be saved. Please try again.')
       }
     } catch {
-      setFailed(true)
+      // No answer came, so it may have been saved. Adding it again would make a second Course.
+      setFailure(
+        course
+          ? 'The Course could not be saved. Please try again.'
+          : 'The connection failed, so the Course may or may not be saved. Look for it in the list of Courses before you save again.',
+      )
     }
     setSaving(false)
   }
@@ -103,9 +114,11 @@ export function CourseForm({
         <SelectField
           label="Holes"
           value={draft.holeCount}
-          onChange={(event) =>
+          onChange={(event) => {
             setDraft({ ...draft, holeCount: Number(event.target.value) })
-          }
+            // Some may be about holes that are no longer shown.
+            setProblems({})
+          }}
         >
           <option>9</option>
           <option>18</option>
@@ -149,11 +162,11 @@ export function CourseForm({
           />
           <p>Leave a row empty if the Course gives no ratings for it.</p>
           <Table columns={['For', 'Course Rating', 'Slope Rating']}>
-            {(['men', 'women'] as const).map((gender) => {
+            {GENDERS.map(({ gender, heading }) => {
               const setRatings = (change: Partial<DraftRatings>) =>
                 setTee(i, { [gender]: { ...tee[gender], ...change } })
               return (
-                <TableRow key={gender} name={GENDERS[gender]}>
+                <TableRow key={gender} name={heading}>
                   <Field
                     label={`Course Rating, ${gender}`}
                     labelHidden
@@ -198,9 +211,7 @@ export function CourseForm({
           Not saved. Correct the details marked in red above.
         </ErrorAlert>
       )}
-      {failed && (
-        <ErrorAlert>The Course could not be saved. Please try again.</ErrorAlert>
-      )}
+      {failure && <ErrorAlert>{failure}</ErrorAlert>}
       <Button look="main" disabled={saving} onClick={submit}>
         {saving ? 'Saving…' : 'Save'}
       </Button>

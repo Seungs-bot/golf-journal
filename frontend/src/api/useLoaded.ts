@@ -4,7 +4,8 @@ export interface Loaded<T> {
   /** `undefined` until it has loaded. */
   data?: T
   failed: boolean
-  retry: () => void
+  /** Loads again, keeping the old data on the screen until the new data is there. */
+  reload: () => void
 }
 
 /** Loads from the API when the screen opens. `load` must stay the same function between renders. */
@@ -27,5 +28,5 @@ export function useLoaded<T>(load: () => Promise<{ data?: T }>): Loaded<T> {
     }
   }, [load, attempt])
 
-  return { data, failed, retry: () => setAttempt(attempt + 1) }
+  return { data, failed, reload: () => setAttempt(attempt + 1) }
 }

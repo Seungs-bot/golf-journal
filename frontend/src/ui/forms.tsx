@@ -16,10 +16,13 @@ export function Button({
 
 interface FieldProps {
   label: string
-  /** Only read the label aloud, because a Table's headings show it. */
-  labelHidden?: boolean
   /** What is wrong and how to fix it. */
   error?: string
+}
+
+interface HiddenLabelProps {
+  /** Only read the label aloud, because a Table's headings show it. */
+  labelHidden?: boolean
 }
 
 /** A labelled input, for use in a Card. */
@@ -28,7 +31,9 @@ export function Field({
   labelHidden,
   error,
   ...input
-}: FieldProps & Omit<ComponentProps<'input'>, 'className' | 'id'>) {
+}: FieldProps &
+  HiddenLabelProps &
+  Omit<ComponentProps<'input'>, 'className' | 'id'>) {
   return (
     <LabelledField label={label} labelHidden={labelHidden} error={error}>
       {(attributes) => <input {...input} {...attributes} />}
@@ -39,12 +44,11 @@ export function Field({
 /** A labelled drop-down, for use in a Card. Its children are `<option>`s. */
 export function SelectField({
   label,
-  labelHidden,
   error,
   ...select
 }: FieldProps & Omit<ComponentProps<'select'>, 'className' | 'id'>) {
   return (
-    <LabelledField label={label} labelHidden={labelHidden} error={error}>
+    <LabelledField label={label} error={error}>
       {(attributes) => <select {...select} {...attributes} />}
     </LabelledField>
   )
@@ -55,7 +59,8 @@ function LabelledField({
   labelHidden,
   error,
   children,
-}: FieldProps & {
+}: FieldProps &
+  HiddenLabelProps & {
   children: (
     attributes: Pick<
       ComponentProps<'input'>,

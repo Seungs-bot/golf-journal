@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../api/client'
-import { LoadStatus } from '../api/LoadStatus'
 import { useLoaded } from '../api/useLoaded'
 import { Button, ErrorAlert } from '../ui/forms'
 import { Card, List, ListItem, Page } from '../ui/layout'
+import { LoadStatus } from '../ui/LoadStatus'
 
 type User = Schemas['UserSummary']
 
@@ -28,7 +28,7 @@ export function Admins() {
         onCancel={() => setChosen(undefined)}
         onDone={() => {
           setChosen(undefined)
-          loaded.retry()
+          loaded.reload()
         }}
       />
     )

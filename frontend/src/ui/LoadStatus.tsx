@@ -1,5 +1,5 @@
-import { Button, ErrorAlert } from '../ui/forms'
-import type { Loaded } from './useLoaded'
+import { Button, ErrorAlert } from './forms'
+import type { Loaded } from '../api/useLoaded'
 
 /** What to show until `loaded` has its data: that it is loading, or a way to try again. */
 export function LoadStatus({
@@ -14,7 +14,7 @@ export function LoadStatus({
     return (
       <>
         <ErrorAlert>{failure}</ErrorAlert>
-        <Button look="main" onClick={loaded.retry}>
+        <Button look="main" onClick={loaded.reload}>
           Try again
         </Button>
       </>

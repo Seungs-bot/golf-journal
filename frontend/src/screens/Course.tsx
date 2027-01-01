@@ -1,10 +1,10 @@
 import { Fragment, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, type Schemas } from '../api/client'
-import { LoadStatus } from '../api/LoadStatus'
 import { useLoaded } from '../api/useLoaded'
 import { Button } from '../ui/forms'
 import { Card, Page, Table, TableRow } from '../ui/layout'
+import { LoadStatus } from '../ui/LoadStatus'
 import { CourseForm } from './CourseForm'
 
 function useCourse() {

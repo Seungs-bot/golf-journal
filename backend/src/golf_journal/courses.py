@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 
 from golf_journal.auth import CurrentAdmin, CurrentUser
 from golf_journal.database import DatabaseSession
-from golf_journal.models import Course, CourseHole, CourseVersion, Tee, TeeRating
+from golf_journal.models import Course, CourseHole, CourseVersion, Gender, Tee, TeeRating
 
 router = APIRouter(tags=["courses"])
 
@@ -89,6 +89,11 @@ class TeeDetails(BaseModel):
     men: RatingDetails | None = None
     women: RatingDetails | None = None
 
+    def ratings(self) -> dict[Gender, RatingDetails]:
+        """The ratings that were entered."""
+        both: dict[Gender, RatingDetails | None] = {"men": self.men, "women": self.women}
+        return {gender: ratings for gender, ratings in both.items() if ratings}
+
 
 class CourseDetails(BaseModel):
     """What an Admin enters. Everything is compulsory, so that every Round there can count."""
@@ -136,13 +141,13 @@ class CourseDetails(BaseModel):
             if tee.name.casefold() in names:
                 yield ("tees", i, "name"), "This name is already used by another Tee."
             names.add(tee.name.casefold())
-            if not (tee.men or tee.women):
+            if not tee.ratings():
                 yield ("tees", i), "Enter the ratings for men, women or both."
             if (hole_count := len(self.holes)) not in COURSE_RATING_RANGES:
                 continue
             lowest, highest = COURSE_RATING_RANGES[hole_count]
-            for gender, ratings in [("men", tee.men), ("women", tee.women)]:
-                if ratings and not lowest <= ratings.course_rating <= highest:
+            for gender, ratings in tee.ratings().items():
+                if not lowest <= ratings.course_rating <= highest:
                     yield (
                         ("tees", i, gender, "course_rating"),
                         f"Enter a Course Rating from {lowest} to {highest} for {hole_count} holes.",
@@ -260,8 +265,7 @@ def _fill_in(version: CourseVersion, details: CourseDetails) -> None:
                 course_rating=rating.course_rating,
                 slope_rating=rating.slope_rating,
             )
-            for gender, rating in [("men", entered.men), ("women", entered.women)]
-            if rating
+            for gender, rating in entered.ratings().items()
         }
         tees.append(tee)
     version.tees = tees

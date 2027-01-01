@@ -11,6 +11,7 @@ import {
 } from '../ui/entry'
 import { Button, ErrorAlert, Field, SelectField } from '../ui/forms'
 import { Card, List, ListItem, Page, Table, TableRow, WelcomeScreen } from '../ui/layout'
+import { LoadStatus } from '../ui/LoadStatus'
 import fairway from '../ui/photos/fairway.webp'
 import hazard from '../ui/photos/hazard.webp'
 
@@ -21,6 +22,7 @@ const SCREENS = {
   '#list': ListSample,
   '#form': FormSample,
   '#details': DetailsSample,
+  '#loading': LoadingSample,
   '#welcome': WelcomeSample,
 }
 
@@ -48,6 +50,7 @@ function Index() {
         <ListItem title="List" onClick={open('#list')} />
         <ListItem title="Form" onClick={open('#form')} />
         <ListItem title="Details" onClick={open('#details')} />
+        <ListItem title="Loading" onClick={open('#loading')} />
         <ListItem title="Welcome" onClick={open('#welcome')} />
       </List>
     </Page>
@@ -216,6 +219,18 @@ function DetailsSample() {
           </TableRow>
         </Table>
       </Card>
+    </Page>
+  )
+}
+
+function LoadingSample() {
+  const [failed, setFailed] = useState(true)
+  return (
+    <Page title="Courses" onBack={open('')}>
+      <LoadStatus
+        loaded={{ failed, reload: () => setFailed(false) }}
+        failure="The Courses could not be loaded."
+      />
     </Page>
   )
 }
