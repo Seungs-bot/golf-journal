@@ -23,7 +23,7 @@
 
 - Open it: https://claude.ai/artifact/Np3qcPytaAFNwiqRkrdFaP (private to the user, so the phone must be signed in to the same Claude account)
 - Code: branch `prototype/entry-screen`, `prototypes/entry-screen/index.html`. Not for merging.
-- Three layouts to compare, switched at the top: A (clubs and results on one screen), B (one step at a time, largest buttons), C (tap a picture of the hole).
+- Three layouts to compare, switched at the top: A (clubs and Stroke Results on one screen), B (one step at a time, largest buttons), C (tap a picture of the hole).
 - Checked so far: a scripted run of four holes in each layout at 360 x 600 in desktop Chrome, covering OB, forward drop, hazard, "+1 penalty", 5 putts, holing out and undo. Not checked on a real phone.
 
 Assumptions the prototype makes, to confirm or change along with the verdict:
@@ -32,5 +32,13 @@ Assumptions the prototype makes, to confirm or change along with the verdict:
 - After a forward drop the ball is taken to be on the fairway. The requirements do not say. Tapping "Ball on" corrects it.
 - A hazard needs a third tap, for where the ball was dropped.
 - Completing a hole moves straight to the next one. Undo goes back.
+- Until the first Stroke of the next hole, "+1 penalty" goes on the hole just finished, and the button names that hole.
+- Undo clears a half-made entry first, then removes the last full one.
+
+To watch for in the trial:
+
+- Undo, "+1 penalty" and "Ball on" are in the same place in all three layouts, so say if they should move.
+- In layout B the results replace the clubs, so a double tap could record a wrong Stroke Result.
+- The times on the last screen run only from the club tap to the result tap. They leave out finding the club.
 
 **Verdict and layout decisions:** to be added by the user.
