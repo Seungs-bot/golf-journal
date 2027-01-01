@@ -6,7 +6,7 @@
 
 **Blocked by:** 02 (Project setup and Google login)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Note:** Do this before ticket 04, despite its number. The user must choose the look on a phone before this ticket can close.
 
@@ -19,3 +19,13 @@
 - [ ] `CLAUDE.md` tells later sessions where the shared styles and components are and to use them
 
 Recording Strokes stays in ticket 07. The sample screens here show the look and record nothing.
+
+## Comments
+
+**2027-01-01, agent:** Three looks are built and waiting for the user to compare them on a phone. Nothing in `frontend/` has changed yet; the shared styles and components follow once a look is chosen.
+
+- Open it: https://claude.ai/artifact/3uYo9rmEsb16qgw7s5r9nE (private to the user, so the phone must be signed in to the same Claude account)
+- Code: branch `prototype/visual-style`, `prototypes/visual-style/index.html`. Not for merging.
+- The looks: 1 Yardage book (white, ruled table, square, full course colours), 2 Course sign (white, heavy outlines, colour as a strip above black text), 3 Clubhouse (dark green, rounded raised keys, yellow main button).
+- Each look shows the same five screens: stroke, putting, a list, a form with an error, and sign-in. The arrangement is layout A throughout.
+- Checked so far: in desktop Chrome, every screen fits 360 x 600 without scrolling and every button is at least 44 px each way. Not checked on a real phone or in sunlight.
