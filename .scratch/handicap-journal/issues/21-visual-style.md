@@ -46,6 +46,6 @@ Recording Strokes stays in ticket 07. The sample screens here show the look and 
 
 **2027-01-01, agent:** Dawn is built into the app, including the sign-in screen. The sample stroke, putting, list and form screens are at `/samples` under `npm run dev`, and are left out of builds.
 
-- Changed from the prototype: the photo behind the screens is darker, so that all text on it has a contrast of at least 7:1. Stroke Results stay disabled until a club is chosen.
+- Changed from the prototype: the photo behind the screens is darker, so that all text on it has a contrast of at least 7:1. Stroke Results stay disabled until a club is chosen. "Ball on" is a button again, and there is room beside the trail for the forward drop, as ticket 01 decided.
 - Checked in desktop Chrome: the stroke and putting screens fit 360 x 600 without scrolling, and every button is at least 44 px each way. Also checked: a refused sign-in, and the signed-in page with a made-up session.
-- To close the ticket, look at it on a phone outdoors and tick the last box. The README explains how to open the samples on a phone.
+- To close the ticket, look at it on a phone outdoors and tick the sunlight box. The README explains how to open the samples on a phone.

@@ -1,4 +1,4 @@
-import { useId, type ComponentProps } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 import './ui.css'
 
 /**
@@ -14,27 +14,62 @@ export function Button({
   return <button type="button" {...props} className={`button button-${look}`} />
 }
 
-/** A labelled input for use in a Card. `error` says what is wrong and how to fix it. */
+interface FieldProps {
+  label: string
+  /** What is wrong and how to fix it. */
+  error?: string
+}
+
+/** A labelled input, for use in a Card. */
 export function Field({
   label,
   error,
   ...input
-}: Omit<ComponentProps<'input'>, 'className' | 'id'> & {
-  label: string
-  error?: string
+}: FieldProps & Omit<ComponentProps<'input'>, 'className' | 'id'>) {
+  return (
+    <LabelledField label={label} error={error}>
+      {(attributes) => <input {...input} {...attributes} />}
+    </LabelledField>
+  )
+}
+
+/** A labelled drop-down, for use in a Card. Its children are `<option>`s. */
+export function SelectField({
+  label,
+  error,
+  ...select
+}: FieldProps & Omit<ComponentProps<'select'>, 'className' | 'id'>) {
+  return (
+    <LabelledField label={label} error={error}>
+      {(attributes) => <select {...select} {...attributes} />}
+    </LabelledField>
+  )
+}
+
+function LabelledField({
+  label,
+  error,
+  children,
+}: FieldProps & {
+  children: (
+    attributes: Pick<
+      ComponentProps<'input'>,
+      'id' | 'aria-invalid' | 'aria-describedby'
+    >,
+  ) => ReactNode
 }) {
   const id = useId()
+  const errorId = error ? `${id}-error` : undefined
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input
-        {...input}
-        id={id}
-        aria-invalid={error !== undefined}
-        aria-describedby={error && `${id}-error`}
-      />
+      {children({
+        id,
+        'aria-invalid': Boolean(error),
+        'aria-describedby': errorId,
+      })}
       {error && (
-        <p className="error" id={`${id}-error`}>
+        <p className="error" id={errorId}>
           {error}
         </p>
       )}

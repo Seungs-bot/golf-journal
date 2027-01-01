@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import {
-  ClubKey,
+  ClubKeys,
   EntryScreen,
-  FirstPuttDistanceKey,
-  KeyGroup,
-  PuttsKey,
-  StrokeResultKey,
+  ExactPuttsKeys,
+  FirstPuttDistanceKeys,
+  PuttsKeys,
+  StrokeResultKeys,
+  type Club,
   type FirstPuttDistance,
 } from '../ui/entry'
-import type { ClubType } from '../ui/ClubPicture'
-import { Button, ErrorAlert, Field } from '../ui/forms'
-import { Card, List, ListItem, Page } from '../ui/layout'
+import { Button, ErrorAlert, Field, SelectField } from '../ui/forms'
+import { Card, List, ListItem, Page, WelcomeScreen } from '../ui/layout'
 import fairway from '../ui/photos/fairway.webp'
 import hazard from '../ui/photos/hazard.webp'
 
@@ -20,6 +20,7 @@ const SCREENS = {
   '#putting': PuttingSample,
   '#list': ListSample,
   '#form': FormSample,
+  '#welcome': WelcomeSample,
 }
 
 export default function Samples() {
@@ -45,27 +46,30 @@ function Index() {
         <ListItem title="Putting entry" onClick={open('#putting')} />
         <ListItem title="List" onClick={open('#list')} />
         <ListItem title="Form" onClick={open('#form')} />
+        <ListItem title="Welcome" onClick={open('#welcome')} />
       </List>
     </Page>
   )
 }
 
-const CLUBS: [name: string, type: ClubType][] = [
-  ['Driver', 'driver'],
-  ['3W', 'wood'],
-  ['5W', 'wood'],
-  ['4H', 'hybrid'],
-  ['5i', 'iron'],
-  ['6i', 'iron'],
-  ['7i', 'iron'],
-  ['8i', 'iron'],
-  ['9i', 'iron'],
-  ['PW', 'wedge'],
-  ['GW', 'wedge'],
-  ['SW', 'wedge'],
-  ['LW', 'wedge'],
-  ['Putter', 'putter'],
+const CLUBS: Club[] = [
+  { name: 'Driver', type: 'driver' },
+  { name: '3W', type: 'wood' },
+  { name: '5W', type: 'wood' },
+  { name: '4H', type: 'hybrid' },
+  { name: '5i', type: 'iron' },
+  { name: '6i', type: 'iron' },
+  { name: '7i', type: 'iron' },
+  { name: '8i', type: 'iron' },
+  { name: '9i', type: 'iron' },
+  { name: 'PW', type: 'wedge' },
+  { name: 'GW', type: 'wedge' },
+  { name: 'SW', type: 'wedge' },
+  { name: 'LW', type: 'wedge' },
+  { name: 'Putter', type: 'putter' },
 ]
+
+const nothing = () => {}
 
 const footer = (
   <>
@@ -76,81 +80,52 @@ const footer = (
 
 function StrokeSample() {
   const [club, setClub] = useState<string>()
-  const clear = () => setClub(undefined)
   return (
     <EntryScreen
       title="Hole 4, par 4"
-      ballOn="Fairway"
-      strokes={1}
-      trail="Driver › Fairway"
+      ballOn="Rough"
+      onMoveBall={nothing}
+      strokes={4}
+      trail="Driver › Rough · 5i › Rough · 7i › OB / lost +1"
+      trailAction={<Button>Forward drop: +2</Button>}
       footer={footer}
     >
-      <KeyGroup title="Club" columns={5} height={3}>
-        {CLUBS.map(([name, type]) => (
-          <ClubKey
-            key={name}
-            name={name}
-            type={type}
-            selected={club === name}
-            onClick={() => setClub(name)}
-          />
-        ))}
-      </KeyGroup>
-      <KeyGroup title="Where did it finish?" columns={4} height={2.7}>
-        {(
-          [
-            'fairway',
-            'rough',
-            'bunker',
-            'edge',
-            'green',
-            'hazard',
-            'ob',
-            'holed',
-          ] as const
-        ).map((result) => (
-          <StrokeResultKey
-            key={result}
-            result={result}
-            disabled={!club}
-            onClick={clear}
-          />
-        ))}
-      </KeyGroup>
+      <ClubKeys clubs={CLUBS} selected={club} onSelect={setClub} />
+      <StrokeResultKeys
+        disabled={!club}
+        onSelect={() => setClub(undefined)}
+      />
     </EntryScreen>
   )
 }
 
 function PuttingSample() {
   const [distance, setDistance] = useState<FirstPuttDistance>()
+  const [exact, setExact] = useState(false)
+  const clear = () => {
+    setDistance(undefined)
+    setExact(false)
+  }
   return (
     <EntryScreen
       title="Hole 4, par 4"
       ballOn="Green"
+      onMoveBall={nothing}
       strokes={2}
       trail="Driver › Fairway · 7i › Green"
       footer={footer}
     >
-      <KeyGroup title="First Putt Distance" columns={3} height={1.2}>
-        {(['short', 'medium', 'long'] as const).map((each) => (
-          <FirstPuttDistanceKey
-            key={each}
-            distance={each}
-            selected={distance === each}
-            onClick={() => setDistance(each)}
-          />
-        ))}
-      </KeyGroup>
-      <KeyGroup title="Putts" columns={4} height={1}>
-        {([1, 2, 3, '4+'] as const).map((putts) => (
-          <PuttsKey
-            key={putts}
-            putts={putts}
+      {exact ? (
+        <ExactPuttsKeys onSelect={clear} />
+      ) : (
+        <>
+          <FirstPuttDistanceKeys selected={distance} onSelect={setDistance} />
+          <PuttsKeys
             disabled={!distance}
-            onClick={() => setDistance(undefined)}
+            onSelect={(putts) => (putts === '4+' ? setExact(true) : clear())}
           />
-        ))}
-      </KeyGroup>
+        </>
+      )}
     </EntryScreen>
   )
 }
@@ -190,6 +165,10 @@ function FormSample() {
       <ErrorAlert>The Course could not be saved. Please try again.</ErrorAlert>
       <Card>
         <Field label="Name" defaultValue="Example Park" />
+        <SelectField label="Holes" defaultValue="18">
+          <option>9</option>
+          <option>18</option>
+        </SelectField>
         <Field
           label="Stroke index, hole 7"
           defaultValue="3"
@@ -201,5 +180,14 @@ function FormSample() {
       <Button onClick={open('#list')}>Cancel</Button>
       <Button disabled>Not available yet</Button>
     </Page>
+  )
+}
+
+function WelcomeSample() {
+  return (
+    <WelcomeScreen>
+      <h1>Golf Journal</h1>
+      <Button look="main">Get started</Button>
+    </WelcomeScreen>
   )
 }

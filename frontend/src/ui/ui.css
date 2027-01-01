@@ -1,4 +1,4 @@
-/* Styles for the shared components in this folder. Values come from theme.css. */
+/* Styles for the shared components in this folder. Colours, type and spacing come from theme.css. */
 
 /* Screen */
 .screen {
@@ -28,13 +28,13 @@
 
 .screen-welcome::before {
   background:
-    linear-gradient(transparent 25%, rgb(3 22 15 / 92%) 65%),
+    linear-gradient(to top, var(--photo-shade-deep) 17rem, transparent 28rem),
     url('./photos/course.webp') center / cover;
 }
 
 .screen-welcome h1 {
   font-size: var(--text-hero);
-  font-weight: 800;
+  font-weight: var(--heavy);
   line-height: 1;
 }
 
@@ -52,7 +52,7 @@
 
 .page-header h1 {
   font-size: var(--text-title);
-  font-weight: 800;
+  font-weight: var(--heavy);
 }
 
 .page-body {
@@ -77,8 +77,8 @@
 }
 
 .error::before {
-  content: '! ';
-  font-weight: 800;
+  content: '! ' / '';
+  font-weight: var(--heavy);
 }
 
 .error-alert {
@@ -147,7 +147,7 @@
 .button-main {
   background: var(--accent);
   color: var(--ink);
-  font-size: 1.125rem;
+  font-size: var(--text-button);
 }
 
 .button-plain {
@@ -156,8 +156,8 @@
 }
 
 .button-quiet {
-  border: 1.5px solid rgb(255 255 255 / 65%);
-  background: rgb(5 32 23 / 55%);
+  border: var(--line) solid var(--quiet-line);
+  background: var(--quiet);
   box-shadow: none;
 }
 
@@ -178,22 +178,18 @@
   gap: var(--space-1);
 }
 
-.field input {
+.field :is(input, select) {
   width: 100%;
   min-height: var(--tap);
-  padding: 0 0.875rem;
-  border: 2px solid var(--field-line);
+  padding: 0 var(--space-2);
+  border: var(--line) solid var(--field-line);
   border-radius: var(--radius);
   background: var(--paper);
-  font-size: 1.125rem;
+  font-size: var(--text-button);
 }
 
-.field input:focus-visible {
-  outline-color: var(--ink);
-}
-
-.field input[aria-invalid='true'] {
-  border: 3px solid var(--error);
+.field [aria-invalid='true'] {
+  border: var(--line-thick) solid var(--error);
 }
 
 /* Stroke and putting entry */
@@ -201,7 +197,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.5rem var(--space-2) 0;
+  padding: var(--space-1) var(--space-2) 0;
 }
 
 .hole-header div {
@@ -209,14 +205,24 @@
 }
 
 .hole-header h1 {
-  font-size: 1.5rem;
-  font-weight: 800;
+  font-size: var(--text-hole);
+  font-weight: var(--heavy);
+}
+
+.ball-on {
+  min-height: var(--tap-min);
+  margin-top: var(--space-0);
+  padding: 0 var(--space-2);
+  border: var(--line) solid var(--quiet-line);
+  border-radius: var(--radius);
+  background: var(--quiet);
+  cursor: pointer;
 }
 
 .hole-header .stroke-count {
   flex: none;
   min-width: 4.25rem;
-  padding: 0.375rem 0.5rem;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);
@@ -225,7 +231,7 @@
 
 .stroke-count strong {
   display: block;
-  font-size: 2.125rem;
+  font-size: var(--text-count);
   line-height: 1;
 }
 
@@ -245,10 +251,24 @@
   padding: 0 var(--space-2) var(--space-2);
 }
 
+/* Always the same height, so the keys stay put when it fills or a button appears. */
 .trail {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.trail p {
+  flex: 1;
   overflow-x: auto;
   white-space: nowrap;
-  font-size: var(--text-small);
+}
+
+.trail .button {
+  flex: none;
+  min-height: var(--tap-min);
+  font-size: var(--text);
 }
 
 .key-group {
@@ -267,7 +287,7 @@
   min-height: 0;
   display: grid;
   gap: var(--space-1);
-  grid-auto-rows: minmax(2.75rem, 1fr);
+  grid-auto-rows: minmax(var(--tap-min), 1fr);
 }
 
 .key {
@@ -294,9 +314,9 @@
 
 .key-club span {
   position: absolute;
-  top: 0.3rem;
-  left: 0.4rem;
-  font-size: 1.0625rem;
+  top: var(--space-0);
+  left: var(--space-1);
+  font-size: var(--text-button);
 }
 
 .key-club svg {
@@ -331,20 +351,24 @@
 .key-photo span {
   position: absolute;
   inset: auto 0 0;
-  padding: 1rem 2px 0.25rem;
-  border-bottom: 6px solid var(--result-colour, transparent);
-  background: linear-gradient(transparent, rgb(0 0 0 / 80%) 1rem);
+  padding: var(--space-3) 0 var(--space-0);
+  border-bottom: var(--space-1) solid;
+  background: linear-gradient(transparent, var(--label-shade) var(--space-3));
   font-size: var(--text-small);
   line-height: 1.05;
 }
 
-.key-photo[aria-pressed='true'] {
-  outline: 4px solid var(--accent);
-  outline-offset: -4px;
+/* Above the photo, and not an outline, which is for keyboard focus. */
+.key-photo[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--line-thick) solid var(--accent);
+  border-radius: inherit;
 }
 
 .key-photo[aria-pressed='true'] span {
-  padding-top: 0.25rem;
+  padding-top: var(--space-0);
   background: var(--accent);
   color: var(--ink);
 }
@@ -355,19 +379,23 @@
 }
 
 .key-photo:disabled img {
-  filter: saturate(0.6) brightness(0.85);
+  filter: saturate(0.4) brightness(0.7);
 }
 
-.key-putts strong {
-  display: block;
+.key-putts {
   font-size: var(--text-title);
 }
 
 .key-putts:disabled {
-  background: #c5d1ca;
+  background: var(--key-disabled);
 }
 
 .key-putts svg {
+  display: block;
   width: 90%;
   height: 1rem;
+  margin: 0 auto;
+  fill: var(--paper);
+  stroke: var(--field-line);
+  stroke-width: 1.5;
 }

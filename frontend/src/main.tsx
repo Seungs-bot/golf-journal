@@ -5,7 +5,7 @@ import App from './App.tsx'
 
 // The sample screens exist only under `npm run dev`. Builds leave them out.
 const Root =
-  import.meta.env.DEV && window.location.pathname === '/samples'
+  import.meta.env.DEV && /^\/samples\/?$/.test(window.location.pathname)
     ? (await import('./samples/Samples')).default
     : App
 
