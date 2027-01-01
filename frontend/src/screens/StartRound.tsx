@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, refusalText, type Schemas } from '../api/client'
+import type { Loaded } from '../api/useLoaded'
 import { useOnline } from '../api/useOnline'
 import { clubCount, clubSetProblem, type ClubName } from '../clubs'
 import { today } from '../dates'
@@ -52,7 +53,7 @@ export function StartRound() {
       {loaded.data && (
         <StartForm
           course={loaded.data}
-          savedClubs={clubSet.data}
+          clubSet={clubSet}
           isOnline={isOnline}
           onStarted={(round) => {
             phone.add(round)
@@ -68,13 +69,13 @@ export function StartRound() {
 
 function StartForm({
   course,
-  savedClubs,
+  clubSet,
   isOnline,
   onStarted,
 }: {
   course: Schemas['SavedCourse']
-  /** `undefined` until they have loaded. The Round can start without, and then uses them too. */
-  savedClubs?: ClubName[]
+  /** The saved one. The Round can start before it has loaded, and uses it all the same. */
+  clubSet: Loaded<ClubName[]>
   isOnline: boolean
   onStarted: (round: Schemas['SavedRound']) => void
 }) {
@@ -152,23 +153,27 @@ function StartForm({
           ))}
         </SelectField>
       </Card>
-      {savedClubs && (
-        <Card title="Clubs for this Round">
-          {clubs ? (
-            <>
-              <p>Your saved Club Set stays the same.</p>
-              <ChooseClubs chosen={clubs} onChange={setClubs} />
-            </>
-          ) : (
+      <Card title="Clubs for this Round">
+        <LoadStatus
+          loaded={clubSet}
+          failure="Your Club Set could not be loaded. You can start anyway, and change clubs later."
+        />
+        {clubs ? (
+          <>
+            <p>Your saved Club Set stays the same.</p>
+            <ChooseClubs chosen={clubs} onChange={setClubs} />
+          </>
+        ) : (
+          clubSet.data && (
             <>
               <p>
-                {clubCount(savedClubs)}: {savedClubs.join(', ')}
+                {clubCount(clubSet.data)}: {clubSet.data.join(', ')}
               </p>
-              <Button onClick={() => setClubs(savedClubs)}>Change clubs</Button>
+              <Button onClick={() => setClubs(clubSet.data)}>Change clubs</Button>
             </>
-          )}
-        </Card>
-      )}
+          )
+        )}
+      </Card>
       {failure && <ErrorAlert>{failure}</ErrorAlert>}
       <Button
         look="main"

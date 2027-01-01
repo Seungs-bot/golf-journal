@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 import uvicorn
 from fastapi.testclient import TestClient
-from playwright.sync_api import Page, Request, Route, expect, sync_playwright
+from playwright.sync_api import APIResponse, Page, Request, Route, expect, sync_playwright
 
 from alembic.config import Config
 from conftest import SupabaseAuth, add_course, free_port
@@ -314,7 +314,7 @@ def test_playing_a_round(
     expect_hole("Hole 6, par 4", "2", "Ball on: Bunker")
     # The Stroke with the lost 5i stays, and can still be corrected.
     assert "5i" not in offered_clubs()
-    tap("5i › Bunker")
+    tap("5i › Bunker", "6i", "5i")
     expect(page.get_by_role("button", name="5i", exact=True)).to_have_attribute(
         "aria-pressed", "true"
     )
@@ -416,6 +416,30 @@ def test_playing_a_round(
     start_round()
     expect_hole("Hole 1, par 4", "–")
     assert offered_clubs() == usual
+
+    # The answer about the Round comes late, from before the clubs were changed. The change stays.
+    changes: list[Route] = []
+    answers: list[tuple[Route, APIResponse]] = []
+    page.route("**/club-set", changes.append)
+    tap("Scorecard", "Change clubs", "GW", "LW", "Save")
+    expect(page.get_by_text("Your change of clubs is not synced yet.")).to_be_visible()
+    tap("Back")
+    page.route("**/rounds/*", lambda route: answers.append((route, route.fetch())))
+    browser_links.tap()
+    deadline = time.monotonic() + 10
+    while not answers:
+        assert time.monotonic() < deadline, "the Round was not asked for"
+        page.wait_for_timeout(50)
+    changes.pop().continue_()
+    expect(page.get_by_text("not synced yet")).to_have_count(0)
+    late, answer = answers.pop()
+    late.fulfill(response=answer)
+    page.unroute("**/rounds/*")
+    page.unroute("**/club-set")
+    page.wait_for_timeout(200)
+    page.get_by_role("button", name="Record hole 1").first.tap()
+    expect_hole("Hole 1, par 4", "–")
+    assert offered_clubs() == usual.replace("GW SW", "SW LW")
     tap("Driver", "Rough", *["+1 penalty"] * 21)
     expect(page.get_by_role("alert")).to_contain_text("Hole 1 cannot be saved like this.")
     tap("Undo")

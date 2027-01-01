@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ClubPicture, type ClubType } from './ClubPicture'
+import { ClubKey } from './ClubKey'
+import type { ClubType } from './ClubPicture'
 import { Button } from './forms'
 import {
   DISTANCES,
@@ -153,16 +154,13 @@ export function ClubKeys<Name extends string>({
   return (
     <KeyGroup title="Club" columns={5} height={3}>
       {clubs.map(({ name, type }) => (
-        <button
-          type="button"
+        <ClubKey
           key={name}
-          className={`key key-club ${name.length > 3 ? 'long-name' : ''}`}
-          aria-pressed={selected === name}
+          name={name}
+          type={type}
+          selected={selected === name}
           onClick={() => onSelect(name)}
-        >
-          <ClubPicture type={type} />
-          <span>{name}</span>
-        </button>
+        />
       ))}
     </KeyGroup>
   )

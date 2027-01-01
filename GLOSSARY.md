@@ -78,7 +78,7 @@ A stroke added to a **Scorecard** under the rules of golf without a swing at the
 A stroke that clearly added to the score without progress, such as a **Penalty Stroke** or a failed bunker escape. It is the shared unit for comparing areas of a golfer's play.
 
 **Club Set**:
-The clubs a **Player** has available in a **Round**.
+The clubs a **Player** has available in a **Round**. It begins as a copy of the one they have saved.
 _Avoid_: Bag
 
 ### Handicap

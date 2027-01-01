@@ -1,5 +1,6 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
-import { ClubPicture, type ClubType } from './ClubPicture'
+import { ClubKey } from './ClubKey'
+import type { ClubType } from './ClubPicture'
 import './ui.css'
 
 /**
@@ -80,16 +81,13 @@ export function ClubSetField<Name extends string>({
       )}
       <div className="club-set">
         {clubs.map(({ name, type }) => (
-          <button
-            type="button"
+          <ClubKey
             key={name}
-            className={`key key-club ${name.length > 3 ? 'long-name' : ''}`}
-            aria-pressed={chosen.includes(name)}
+            name={name}
+            type={type}
+            selected={chosen.includes(name)}
             onClick={() => onToggle(name)}
-          >
-            <ClubPicture type={type} />
-            <span>{name}</span>
-          </button>
+          />
         ))}
       </div>
     </div>

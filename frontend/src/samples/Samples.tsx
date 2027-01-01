@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { clubsFor, FIRST_CLUB_SET } from '../clubs'
+import { clubsFor, STANDARD_CLUB_SET } from '../clubs'
 import { ChooseClubs } from '../screens/ClubSet'
 import {
   ClubKeys,
@@ -123,7 +123,7 @@ function StrokeSample() {
         Hole 13 changed elsewhere: 5 strokes. Yours: 4.
       </ErrorAlert>
       <ClubKeys
-        clubs={clubsFor(FIRST_CLUB_SET, 'edge', 4)}
+        clubs={clubsFor(STANDARD_CLUB_SET, 'edge', 4)}
         selected={corrected ? 'Driver' : club}
         onSelect={setClub}
       />
@@ -302,7 +302,7 @@ function FormSample() {
 }
 
 function ClubSetSample() {
-  const [clubs, setClubs] = useState(FIRST_CLUB_SET)
+  const [clubs, setClubs] = useState(STANDARD_CLUB_SET)
   return (
     <Page title="My Club Set" onBack={open('')}>
       <Card>

@@ -38,8 +38,11 @@ export const CLUBS: Club[] = [
   { name: 'Putter', type: 'putter' },
 ]
 
-/** The Club Set of every Round that was stored on a phone before it could be changed. */
-export const FIRST_CLUB_SET: ClubName[] = [
+/**
+ * What a new user starts with, which the API decides. Only needed for Rounds that were stored on
+ * a phone before there were Club Sets, and for samples.
+ */
+export const STANDARD_CLUB_SET: ClubName[] = [
   'Driver', '3W', '5W', '4H', '5i', '6i', '7i', '8i', '9i', 'PW', 'GW', 'SW', 'LW', 'Putter',
 ]
 

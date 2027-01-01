@@ -182,6 +182,7 @@ export function RecordHole({
   if (panel.kind === 'correct stroke' && strokes[panel.index]) {
     return (
       <CorrectStroke
+        key={panel.index}
         screen={screen}
         alert={alert}
         trail={trail}
@@ -464,6 +465,8 @@ function CorrectStroke({
   onDone: () => void
 }) {
   const stroke = record.strokes[index]
+  // It may have been removed from the Club Set since. Still offered after a wrong tap here.
+  const [clubBefore] = useState(stroke.club)
   const hasNext = index < record.strokes.length - 1
   const correctResult = (result: StrokeResult) => {
     if (result === stroke.result) return onDone()
@@ -509,8 +512,7 @@ function CorrectStroke({
     >
       {alert}
       <ClubKeys
-        // The one recorded may have been removed from the Club Set since.
-        clubs={clubsFor([...clubSet, stroke.club], stroke.starting_position, par)}
+        clubs={clubsFor([...clubSet, clubBefore], stroke.starting_position, par)}
         selected={stroke.club}
         onSelect={(club) => onAdjust(changeClub(record, index, club))}
       />

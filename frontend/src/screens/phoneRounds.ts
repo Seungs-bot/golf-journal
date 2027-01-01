@@ -1,7 +1,7 @@
 import { createStore, del, entries, update } from 'idb-keyval'
 import { api, refusalText, type Schemas } from '../api/client'
 import { auth } from '../auth'
-import { FIRST_CLUB_SET, type ClubName } from '../clubs'
+import { STANDARD_CLUB_SET, type ClubName } from '../clubs'
 import { isSame, NOTHING, withoutLastEntry, type HoleRecord } from './holeRecord'
 
 type SavedRound = Schemas['SavedRound']
@@ -79,7 +79,7 @@ async function storedRounds(): Promise<[string, PhoneRound][]> {
 /** Adds what is missing from a Round stored before there were Club Sets. */
 const withClubSet = (round: PhoneRound): PhoneRound => ({
   ...round,
-  clubSet: round.clubSet ?? { names: FIRST_CLUB_SET, isSynced: true },
+  clubSet: round.clubSet ?? { names: STANDARD_CLUB_SET, isSynced: true },
 })
 
 const isSameClubSet = (a: PhoneClubSet, b: PhoneClubSet) =>
@@ -477,8 +477,9 @@ function withSaved(
 ): PhoneRound {
   const { scorecard, ...details } = saved
   const mine = round?.clubSet
-  // Changed here and perhaps synced since the API was asked, so its answer may be too old.
-  const keepsMine = mine && (!mine.isSynced || (asked && !isSameClubSet(mine, asked)))
+  // If a change had not synced when the API was asked, its answer may be from before that.
+  const isCurrent =
+    !mine || (mine.isSynced && (!asked || (asked.isSynced && isSameClubSet(mine, asked))))
   const holes = { ...round?.holes }
   for (const savedHole of scorecard.holes) {
     const hole = holes[savedHole.number]
@@ -492,7 +493,7 @@ function withSaved(
     details,
     scorecardId: scorecard.id,
     holes,
-    clubSet: keepsMine ? mine : { names: scorecard.club_set, isSynced: true },
+    clubSet: isCurrent ? { names: scorecard.club_set, isSynced: true } : mine,
     finished: scorecard.is_finished ? 'yes' : (round?.finished ?? 'no'),
   }
 }
