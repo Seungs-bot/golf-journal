@@ -4,7 +4,7 @@ import { formatDate } from '../dates'
 import { ConfirmPage } from '../ui/ConfirmPage'
 import { Button } from '../ui/forms'
 import { Card, Page, Table, TableRow } from '../ui/layout'
-import { isRoundSynced, unsyncedHoles, type PhoneRound } from './phoneRounds'
+import { isFinished, isRoundSynced, unsyncedHoles, type PhoneRound } from './phoneRounds'
 import { holeCount, longScore, missingHoles, missingHolesText } from './score'
 import type { Hole } from './useRound'
 
@@ -40,13 +40,13 @@ export function Scorecard({
   onDelete: () => void
 }) {
   const navigate = useNavigate()
-  const isFinished = round.finished !== 'no'
+  const finished = isFinished(round)
   const missing = missingHoles(holes)
-  const next = isFinished ? undefined : missing[0]
+  const next = finished ? undefined : missing[0]
   return (
     <Page title={round.details.course_name} onBack={() => navigate('/')}>
       <p>{describe(round)}</p>
-      {isFinished && (
+      {finished && (
         <p>
           {missing.length === 0
             ? 'Finished'
@@ -60,8 +60,8 @@ export function Scorecard({
       )}
       {alerts}
       {!isRoundSynced(round) && <p>{unsyncedText(round)}</p>}
-      <HolesCard holes={holes} flagMissing={isFinished} onOpenHole={onOpenHole} />
-      {!isFinished && (
+      <HolesCard holes={holes} flagMissing={finished} onOpenHole={onOpenHole} />
+      {!finished && (
         <Button look={next ? 'plain' : 'main'} onClick={onFinish}>
           Finish
         </Button>

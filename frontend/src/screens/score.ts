@@ -1,7 +1,7 @@
 import type { Hole } from './useRound'
 
 /** The total, and the score against par, of the complete holes. */
-function scoreSoFar(holes: Hole[]) {
+export function scoreSoFar(holes: Hole[]) {
   let total = 0
   let againstPar = 0
   let completed = 0
@@ -27,6 +27,10 @@ export function shortScore(holes: Hole[]): string {
 export const holeCount = (count: number) =>
   `${count} ${count === 1 ? 'hole' : 'holes'}`
 
+/** Such as "1 stroke" or "5 strokes". */
+export const strokesText = (count: number) =>
+  `${count} ${count === 1 ? 'stroke' : 'strokes'}`
+
 /** Those not complete, even if partly recorded. */
 export const missingHoles = (holes: Hole[]) =>
   holes.filter((hole) => !hole.isComplete)
@@ -50,5 +54,5 @@ export function longScore(holes: Hole[]): string {
       : againstPar < 0
         ? `${-againstPar} under par`
         : 'level with par'
-  return `${total} ${total === 1 ? 'stroke' : 'strokes'}, ${difference} after ${holeCount(completed)}`
+  return `${strokesText(total)}, ${difference} after ${holeCount(completed)}`
 }

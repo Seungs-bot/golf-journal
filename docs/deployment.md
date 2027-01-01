@@ -25,7 +25,7 @@ closed completely and opened again. Reloading the page is not enough.
 
 So the backend must keep working with the previous version of the app.
 
-The old version of the app keeps running against the changed database until the deploy finishes. So
+The old backend keeps running against the changed database until the deploy finishes. So
 add tables and columns first, and remove or rename them only in a later release, once nothing uses
 them.
 

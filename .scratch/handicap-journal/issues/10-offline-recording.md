@@ -28,10 +28,15 @@
 - `frontend/src/screens/phoneRounds.ts` keeps each user's Rounds in the phone's storage and sends what has not synced. Only Rounds opened on this phone before can be opened without signal.
 - A login lasts an hour and needs signal to renew, so the app opens as the last signed-in user without asking. Only a refused login leads to the sign-in screen. Unsynced holes stay on the phone and are sent when the same account signs in.
 
+Known limits:
+
+- Only complete entries are saved. Closing the app between choosing a club and its result loses the club, and a corrected "Ball on" is asked or guessed again.
+- After the login expired without signal, syncing can start up to 90 seconds after signal returns, because supabase-js waits before it tries again.
+
 Choices made here, to confirm or change after trying it:
 
-- Two phones of the same Player: a hole changed offline no longer replaces a newer one from the other phone. The app shows the other version and says so, and "Undo" on that hole brings its own version back. For this, `PUT /scorecards/{id}/holes/{number}` takes `based_on`. Ticket 17 can build on it.
+- Two phones of the same Player: a hole changed offline no longer replaces a newer one from the other phone. The app shows the other version, says how many strokes each had, and "Use mine" brings its own version back. For this, `PUT /scorecards/{id}/holes/{number}` takes `based_on`. Ticket 17 can build on it.
 - Being offline is not shown as an error while recording. Holes say "not synced yet" on the Scorecard, and the home screen counts them.
-- A Scorecard deleted on another phone also deletes what this phone had not sent, and the app returns to the home screen without a message.
+- A Scorecard deleted on another phone also deletes what this phone had not sent. The home screen says so.
 - A new version of the app is used only once the app was closed completely, so that nothing changes during a Round.
 - The app icon is a simple drawn flag, in `frontend/public/`. It replaces the sample icon that came with Vite.

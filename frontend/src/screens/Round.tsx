@@ -3,9 +3,11 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { Button, ErrorAlert } from '../ui/forms'
 import { Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
-import { isRoundSynced } from './phoneRounds'
+import { isFinished, isRoundSynced } from './phoneRounds'
+import { strokeCount } from './holeRecord'
 import { RecordHole } from './RecordHole'
 import { DeleteScorecard, FinishScorecard, Scorecard } from './Scorecard'
+import { strokesText } from './score'
 import { useRound } from './useRound'
 
 /** A Round: its Scorecard, or the part of it that the address names. */
@@ -30,7 +32,7 @@ function OpenRound({
     holes,
     record,
     undo,
-    acknowledge,
+    settle,
     finish,
     isGone,
     deleteScorecard,
@@ -55,17 +57,30 @@ function OpenRound({
     setJustCompleted(undefined)
     navigate(`/rounds/${id}/${part}`)
   }
-  const isFinished = round.finished !== 'no'
-  const alerts = holes
-    .filter((hole) => hole.wasReplaced)
-    .map(({ number }) => (
-      <ErrorAlert
-        key={number}
-        action={<Button onClick={() => acknowledge(number)}>OK</Button>}
-      >
-        {`Hole ${number} was already changed elsewhere, and now shows that. Undo brings yours back.`}
+  const finished = isFinished(round)
+  const alerts = holes.flatMap(({ number, strokeCount: theirs = 0, replaced, isRefused }) => {
+    if (replaced) {
+      return (
+        <ErrorAlert
+          key={number}
+          action={
+            <>
+              <Button onClick={() => settle(number, 'mine')}>Use mine</Button>
+              <Button onClick={() => settle(number, 'theirs')}>OK</Button>
+            </>
+          }
+        >
+          {`Hole ${number} changed elsewhere: ${strokesText(theirs)}. Yours: ${strokeCount(replaced)}.`}
+        </ErrorAlert>
+      )
+    }
+    if (!isRefused) return []
+    return (
+      <ErrorAlert key={number}>
+        {`Hole ${number} cannot be saved like this. Correct it, or record only the number of strokes.`}
       </ErrorAlert>
-    ))
+    )
+  })
   if (storageFailed && !isRoundSynced(round)) {
     alerts.unshift(
       <ErrorAlert key="storage">
@@ -95,7 +110,7 @@ function OpenRound({
       />
     )
   }
-  if (part === 'finish' && !isFinished) {
+  if (part === 'finish' && !finished) {
     return (
       <FinishScorecard
         holes={holes}
@@ -109,7 +124,7 @@ function OpenRound({
   const index = holes.findIndex((hole) => String(hole.number) === part)
   if (index === -1) return <Navigate to={`/rounds/${id}`} replace />
   // On a finished Scorecard the user came to correct one hole, not to play on.
-  const next = isFinished
+  const next = finished
     ? undefined
     : holes.slice(index + 1).find((hole) => !hole.isComplete)
   return (
@@ -127,7 +142,7 @@ function OpenRound({
         if (next) {
           open(next.number)
           setJustCompleted(holes[index].number)
-        } else if (isFinished) {
+        } else if (finished) {
           openScorecard()
         } else {
           open('finish')

@@ -109,9 +109,15 @@ function StrokeSample() {
       trailAction={<Button>Forward drop: +2</Button>}
       footer={footer}
     >
-      <ErrorAlert action={<Button>OK</Button>}>
-        Hole 13 was already changed elsewhere, and now shows that. Undo brings
-        yours back.
+      <ErrorAlert
+        action={
+          <>
+            <Button>Use mine</Button>
+            <Button>OK</Button>
+          </>
+        }
+      >
+        Hole 13 changed elsewhere: 5 strokes. Yours: 4.
       </ErrorAlert>
       <ClubKeys
         clubs={CLUBS}

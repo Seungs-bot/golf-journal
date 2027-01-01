@@ -33,7 +33,7 @@ import {
   type HoleRecord,
   type Stroke,
 } from './holeRecord'
-import { shortScore } from './score'
+import { holeCount, shortScore } from './score'
 import type { Hole } from './useRound'
 
 /** What the keys on the screen are for. An `index` is a Stroke's place on the hole, from 0. */
@@ -90,8 +90,7 @@ export function RecordHole({
   const { number, record } = hole
   const { strokes, putting, countOnly } = record
   const [panel, setPanel] = useState<Panel>(
-    // The stroke count keys have no Undo, which is what brings the replaced version back.
-    countOnly === undefined || hole.wasReplaced ? NEXT : { kind: 'count' },
+    countOnly === undefined ? NEXT : { kind: 'count' },
   )
   const [club, setClub] = useState<Stroke['club']>()
   const [distance, setDistance] = useState<FirstPuttDistance>()
@@ -306,7 +305,7 @@ export function RecordHole({
     return [
       justCompleted && `Hole ${justCompleted.number}: ${justCompleted.strokeCount}.`,
       total ? `Total${total}.` : 'No Strokes yet.',
-      unsynced > 0 && `${unsynced} not synced.`,
+      unsynced > 0 && `${holeCount(unsynced)} not synced yet.`,
     ]
       .filter(Boolean)
       .join(' ')

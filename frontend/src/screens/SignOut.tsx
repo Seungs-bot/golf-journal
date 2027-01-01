@@ -1,14 +1,14 @@
 import { auth } from '../auth'
 import { Button } from '../ui/forms'
-import { isRoundSynced } from './phoneRounds'
+import { areAllSynced } from './phoneRounds'
 import { usePhoneRounds } from './usePhoneRounds'
 
 export function SignOut() {
-  const { rounds = {} } = usePhoneRounds()
+  const { rounds } = usePhoneRounds()
   return (
     <>
       <Button onClick={() => auth.signOut({ scope: 'local' })}>Sign out</Button>
-      {!Object.values(rounds).every(isRoundSynced) && (
+      {!areAllSynced(rounds) && (
         <p>What is not synced yet stays on this phone until you sign in again.</p>
       )}
     </>

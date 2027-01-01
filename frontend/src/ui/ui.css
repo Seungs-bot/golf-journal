@@ -343,6 +343,11 @@
   white-space: nowrap;
 }
 
+/* A text instead of entries. Two lines fit. */
+.trail-entries:not(:has(.trail-entry)) {
+  white-space: normal;
+}
+
 .trail-entry {
   flex: none;
   min-height: var(--tap-min);

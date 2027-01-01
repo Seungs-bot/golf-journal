@@ -92,9 +92,10 @@ def signed_in_page(supabase: SupabaseAuth, app_url: str) -> Iterator[Page]:
     with sync_playwright() as playwright:
         # The Chrome already on the computer, so there is no browser to download.
         browser = playwright.chromium.launch(channel="chrome")
-        page = browser.new_page(
+        phone = browser.new_context(
             base_url=app_url, viewport={"width": 360, "height": 600}, has_touch=True
         )
+        page = phone.new_page()
         page.set_default_timeout(10_000)
         page.goto("/")
         sign_in_on(page, supabase, PAT)
@@ -209,7 +210,17 @@ def test_playing_a_round(
     sign_in_on(page, supabase, PAT, ago=7200)
     page.reload()
     expect_hole("Hole 5, par 4", "1", "Ball on: Rough")
-    tap("6i", "Bunker", "Scorecard")
+    # The app is open twice, and what was recorded in the other one is not overwritten.
+    other = page.context.new_page()
+    other.goto(page.url)
+    for name in ("6i", "Bunker"):
+        other.get_by_role("button", name=name, exact=True).click()
+    expect(other.get_by_role("button", name="Ball on: Bunker")).to_be_visible()
+    other.close()
+    # What the phone says when the golfer comes back to this one.
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect_hole("Hole 5, par 4", "2", "Ball on: Bunker")
+    tap("Scorecard")
     expect(page.get_by_text("1 hole is not synced yet")).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("not synced yet"))).to_have_accessible_name(
         "Continue hole 5, 2 so far, not synced yet"
@@ -260,18 +271,20 @@ def test_playing_a_round(
     expect_hole("Hole 6, par 4", "–")
     saves.wait()
     page.context.set_offline(True)
-    tap("Driver", "Rough", "5i", "Bunker")
+    tap("Driver", "Rough", "5i", "Bunker", "Scorecard", "Record hole 7")
     headers = sign_in(PAT, "Pat Player")
     scorecard_url = f"/scorecards/{saved_scorecard()['id']}"
     elsewhere = {"stroke_count": 5, "revision": 1, "based_on": 0}
     client.put(f"{scorecard_url}/holes/6", headers=headers, json=elsewhere)
     page.context.set_offline(False)
-    expect(page.get_by_role("alert")).to_contain_text("Hole 6 was already changed elsewhere")
-    expect_hole("Hole 6, par 4", "5")
+    told = "Hole 6 changed elsewhere: 5 strokes. Yours: 2."
+    expect(page.get_by_role("alert")).to_contain_text(told)
     page.reload()
-    expect(page.get_by_role("alert")).to_contain_text("Hole 6 was already changed elsewhere")
-    tap("Undo")
+    expect(page.get_by_role("alert")).to_contain_text(told)
+    tap("Use mine")
     expect(page.get_by_role("alert")).to_be_hidden()
+    expect_hole("Hole 7, par 3", "–")
+    tap("Scorecard", "Continue hole 6, 2 so far")
     expect_hole("Hole 6, par 4", "2", "Ball on: Bunker")
     tap("Count only", "5")
 
@@ -361,15 +374,22 @@ def test_playing_a_round(
     expect(browser_links).to_have_count(0)
     assert client.get("/rounds", headers=headers).json() == []
 
-    # A Scorecard deleted on the other phone takes what this one had not sent with it.
+    # A hole that the server refuses says so until it is corrected.
     start_round()
     expect_hole("Hole 1, par 4", "–")
+    tap("Driver", "Rough", *["+1 penalty"] * 21)
+    expect(page.get_by_role("alert")).to_contain_text("Hole 1 cannot be saved like this.")
+    tap("Undo")
+    expect(page.get_by_role("alert")).to_be_hidden()
+
+    # A Scorecard deleted on the other phone takes what this one had not sent with it.
     page.context.set_offline(True)
-    tap("Driver", "Fairway")
+    tap("5i", "Fairway")
     url = f"/scorecards/{saved_scorecard()['id']}"
     assert client.delete(url, headers=headers).status_code == 204
     page.context.set_offline(False)
-    expect(page.get_by_role("button", name="Start a Round")).to_be_visible()
+    deleted = "Your Scorecard at Browser Links was deleted on another phone."
+    expect(page.get_by_role("alert")).to_contain_text(deleted)
     page.reload()
     expect(page.get_by_text("More:")).to_be_hidden()
     expect(browser_links).to_have_count(0)

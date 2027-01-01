@@ -84,7 +84,8 @@ class RecordedHole(BaseModel):
     based_on: Annotated[int, Field(ge=0)] | None = None
     """The newest saved revision this phone knew of, or 0 for none.
 
-    A newer one came from another phone, and is kept. Leave out to replace it unseen.
+    A newer one came from another phone, and is kept. Optional only because phones can still run a
+    version of the app that does not send it.
     """
     stroke_count: Annotated[int, Field(ge=1, le=30)] | None = None
     """Only for a Count-only Hole. Strokes are counted here."""

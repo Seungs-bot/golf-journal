@@ -17,7 +17,7 @@ def stroke(
     }
 
 
-def test_holes_arriving_twice_or_out_of_order_do_no_harm(
+def test_holes_arriving_late_twice_or_out_of_order_do_no_harm(
     client: TestClient, sign_in: Callable[..., dict[str, str]], example_park: dict[str, Any]
 ) -> None:
     player = sign_in(uuid.uuid4(), "Pat Player")

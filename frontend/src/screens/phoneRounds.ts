@@ -1,7 +1,7 @@
 import { createStore, del, entries, update } from 'idb-keyval'
 import { api, refusalText, type Schemas } from '../api/client'
 import { auth } from '../auth'
-import { isSame, NOTHING, type HoleRecord } from './holeRecord'
+import { isSame, NOTHING, withoutLastEntry, type HoleRecord } from './holeRecord'
 
 type SavedRound = Schemas['SavedRound']
 
@@ -16,8 +16,20 @@ export interface PhoneHole {
   unanswered: { revision: number; record: HoleRecord }[]
   /** What was there before each change, newest last. */
   before: HoleRecord[]
-  /** Another phone's version took the place of this one's, and the user has not seen that yet. */
-  wasReplaced: boolean
+  /** What was recorded here before another phone's version replaced it, until the user chose. */
+  replaced?: HoleRecord
+  /** The API would not take it like this. It is tried again, but probably has to be corrected. */
+  isRefused: boolean
+}
+
+/** A hole on which nothing was recorded yet. */
+export const NEW_HOLE: PhoneHole = {
+  record: NOTHING,
+  revision: 0,
+  savedRevision: 0,
+  unanswered: [],
+  before: [],
+  isRefused: false,
 }
 
 /** A Round that was opened on this phone, with the user's Scorecard. */
@@ -35,11 +47,16 @@ interface State {
   rounds?: Record<string, PhoneRound>
   /** Ids of Rounds in which the user's Scorecard turned out to be deleted. */
   gone: string[]
+  /** The Course of a Scorecard that was deleted elsewhere before everything here had synced. */
+  lostAt?: string
   /** The phone refused to store something, so it is lost if the app closes before it syncs. */
   storageFailed: boolean
 }
 
 const RETRY_MS = 30_000
+
+/** What the API says, word for word, about a Scorecard that was deleted. */
+const DELETED = ['This Scorecard does not exist.', 'This Round does not exist.']
 
 /** One entry for each user and Round. */
 const storage = createStore('golf-journal', 'rounds')
@@ -53,10 +70,16 @@ export const unsyncedHoles = ({ holes }: PhoneRound) =>
 export const isRoundSynced = (round: PhoneRound) =>
   round.finished !== 'waiting' && unsyncedHoles(round) === 0
 
+export const areAllSynced = (rounds: Record<string, PhoneRound> = {}) =>
+  Object.values(rounds).every(isRoundSynced)
+
+/** Whether the user finished their Scorecard, even if only this phone knows. */
+export const isFinished = (round: PhoneRound) => round.finished !== 'no'
+
 /** Whether anyone's changes on this phone still have to sync, even if signed out. */
 export async function hasUnsyncedRounds(): Promise<boolean> {
   const stored = await entries<string, PhoneRound>(storage)
-  return stored.some(([, round]) => !isRoundSynced(round))
+  return !areAllSynced(Object.fromEntries(stored))
 }
 
 /**
@@ -88,10 +111,13 @@ export class PhoneRounds {
   start() {
     const sync = () => void this.sync()
     const syncIfVisible = () => {
-      if (document.visibilityState === 'visible') sync()
+      // The app can be open twice, so the other one may have recorded something meanwhile.
+      if (document.visibilityState === 'visible') void this.read().then(sync)
     }
     this.isRunning = true
     sync()
+    // Asks the phone not to clear its storage when it runs out of space.
+    navigator.storage?.persist?.().catch(() => undefined)
     window.addEventListener('online', sync)
     document.addEventListener('visibilitychange', syncIfVisible)
     // Weak signal can fail and recover without the phone ever noticing.
@@ -109,19 +135,42 @@ export class PhoneRounds {
     void this.write(saved.id, (round) => withSaved(round, saved))
   }
 
-  /** Gets a Round from the API again. Returns whether that worked. */
-  async refresh(id: string): Promise<boolean> {
+  /** Gets a Round from the API again, and puts it on the phone. */
+  async refresh(id: string): Promise<{ data?: SavedRound }> {
     await this.ready
     const { data, error, response } = await api.GET('/rounds/{round_id}', {
       params: { path: { round_id: id } },
     })
     if (data && !this.state.gone.includes(id)) this.add(data)
-    if (await this.isDeleted(response, error)) this.forget(id)
-    return Boolean(data)
+    if (await this.isDeleted(response, error)) this.forgetDeleted(id)
+    return { data }
   }
 
-  changeHole(id: string, number: number, hole: PhoneHole): void {
-    void this.setHole(id, number, hole).then(() => this.sync())
+  record(id: string, number: number, record: HoleRecord): void {
+    const hole = this.hole(id, number)
+    this.changeHole(id, number, { record, before: [...hole.before, hole.record] })
+  }
+
+  /** Takes back the last change to a hole, or its last entry if that is not known. */
+  undo(id: string, number: number): void {
+    const { before, record } = this.hole(id, number)
+    this.changeHole(id, number, {
+      record: before.at(-1) ?? withoutLastEntry(record),
+      before: before.slice(0, -1),
+    })
+  }
+
+  /** After another phone's version replaced the one recorded here: which one stays. */
+  settle(id: string, number: number, choice: 'theirs' | 'mine'): void {
+    const hole = this.hole(id, number)
+    if (choice === 'mine' && hole.replaced) this.record(id, number, hole.replaced)
+    const settled = { ...this.hole(id, number), replaced: undefined }
+    void this.setHole(id, number, settled)
+  }
+
+  /** Stops mentioning a Scorecard that was deleted elsewhere. */
+  acknowledgeLoss(): void {
+    this.setState({ lostAt: undefined })
   }
 
   /** Allowed at any time. The API hears of it after the last hole. */
@@ -170,9 +219,10 @@ export class PhoneRounds {
           ? await this.sendFinished(id, round)
           : await this.sendHole(id, round, number)
       if (response.ok) continue
-      if (await this.isDeleted(response, error)) this.forget(id)
+      if (await this.isDeleted(response, error)) this.forgetDeleted(id)
       else if (response.status === 422 && number !== undefined) {
         refused.add(round.holes[number].record)
+        await this.markRefused(id, number, round.holes[number])
       } else return
     }
   }
@@ -226,29 +276,40 @@ export class PhoneRounds {
     return answer
   }
 
+  /** Unless it was corrected meanwhile. */
+  private async markRefused(id: string, number: number, sent: PhoneHole) {
+    const now = this.hole(id, number)
+    if (now.revision !== sent.revision) return
+    await this.setHole(id, number, { ...now, isRefused: true })
+  }
+
   /**
    * Whether the API says that the user has no such Scorecard. Nothing may be thrown away because
-   * of an error page, or because someone else has signed in meanwhile.
+   * of some other 404, or because someone else has signed in meanwhile.
    */
   private async isDeleted(
     response: Response,
     error: Parameters<typeof refusalText>[0],
   ): Promise<boolean> {
-    if (response.status !== 404 || !refusalText(error)) return false
+    const isSure = DELETED.includes(refusalText(error) ?? '')
+    if (response.status !== 404 || !isSure) return false
     const { data } = await auth.getSession()
     return data.session?.user.id === this.userId
   }
 
+  /** Takes over what is stored on the phone, where that is newer. */
   private async read(): Promise<void> {
-    const rounds: Record<string, PhoneRound> = {}
+    let stored: [string, PhoneRound][] = []
     try {
-      for (const [key, round] of await entries<string, PhoneRound>(storage)) {
-        if (key === this.key(round.details.id)) rounds[round.details.id] = round
-      }
-      // Asks the phone not to clear this when it runs out of space.
-      void navigator.storage?.persist?.()
+      stored = await entries<string, PhoneRound>(storage)
     } catch {
       this.setState({ storageFailed: true })
+    }
+    const rounds = { ...this.state.rounds }
+    for (const [key, round] of stored) {
+      const { id } = round.details
+      if (key !== this.key(id) || this.state.gone.includes(id)) continue
+      rounds[id] = rounds[id] ? withStored(rounds[id], round) : round
     }
     this.setState({ rounds })
   }
@@ -260,6 +321,26 @@ export class PhoneRounds {
   private setState(changes: Partial<State>): void {
     this.state = { ...this.state, ...changes }
     for (const listener of this.listeners) listener()
+  }
+
+  private hole(id: string, number: number): PhoneHole {
+    return this.state.rounds?.[id]?.holes[number] ?? NEW_HOLE
+  }
+
+  private changeHole(
+    id: string,
+    number: number,
+    change: Pick<PhoneHole, 'record' | 'before'>,
+  ): void {
+    const hole = this.hole(id, number)
+    // A change that seemed to fail may still arrive, so its revision is never used again.
+    const revision = hole.revision + 1
+    void this.setHole(id, number, {
+      ...hole,
+      ...change,
+      revision,
+      isRefused: false,
+    }).then(() => this.sync())
   }
 
   private setHole(id: string, number: number, hole: PhoneHole): Promise<void> {
@@ -299,11 +380,35 @@ export class PhoneRounds {
     }
   }
 
+  /** The Scorecard was deleted elsewhere. The user should know if that lost something. */
+  private forgetDeleted(id: string): void {
+    const round = this.state.rounds?.[id]
+    if (round && !isRoundSynced(round)) {
+      this.setState({ lostAt: round.details.course_name })
+    }
+    this.forget(id)
+  }
+
   private forget(id: string): void {
     const { [id]: _, ...rounds } = this.state.rounds ?? {}
     this.setState({ rounds, gone: [...this.state.gone, id] })
     del(this.key(id), storage).catch(() => undefined)
   }
+}
+
+/** A Round as this open app has it, with what another one on this phone stored since. */
+function withStored(round: PhoneRound, stored: PhoneRound): PhoneRound {
+  const holes = { ...round.holes }
+  for (const [key, hole] of Object.entries(stored.holes)) {
+    const number = Number(key)
+    const mine = holes[number] ?? NEW_HOLE
+    const isNewer =
+      hole.revision > mine.revision ||
+      (hole.revision === mine.revision && hole.savedRevision > mine.savedRevision)
+    if (isNewer) holes[number] = hole
+  }
+  const finished = round.finished === 'no' ? stored.finished : round.finished
+  return { ...round, holes, finished }
 }
 
 function withSaved(round: PhoneRound | undefined, saved: SavedRound): PhoneRound {
@@ -315,11 +420,7 @@ function withSaved(round: PhoneRound | undefined, saved: SavedRound): PhoneRound
     // change of its own waiting, sending that finds out what to do.
     const isNews = !hole || savedHole.revision > hole.savedRevision
     if (!isNews || (hole && !isHoleSynced(hole))) continue
-    holes[savedHole.number] = {
-      ...fromSaved(savedHole),
-      before: hole?.wasReplaced ? hole.before : [],
-      wasReplaced: Boolean(hole?.wasReplaced),
-    }
+    holes[savedHole.number] = { ...fromSaved(savedHole), replaced: hole?.replaced }
   }
   return {
     details,
@@ -337,12 +438,13 @@ function withAnswer(hole: PhoneHole, answer: Schemas['SavedHole']): PhoneHole {
       revision === saved.revision && isSame(record, saved.record),
   )
   if (!isOurs) {
-    // Another phone was first, and its version stays. Undo brings this one back.
-    return { ...saved, before: [...hole.before, hole.record], wasReplaced: true }
+    // Another phone was first, and its version stays. The user can still choose this one.
+    return { ...saved, replaced: hole.record }
   }
   return {
     ...hole,
     savedRevision: saved.revision,
+    isRefused: false,
     unanswered: hole.unanswered.filter(({ revision }) => revision > saved.revision),
   }
 }
@@ -350,6 +452,7 @@ function withAnswer(hole: PhoneHole, answer: Schemas['SavedHole']): PhoneHole {
 function fromSaved(hole: Schemas['SavedHole']): PhoneHole {
   const isCountOnly = hole.strokes.length === 0 && hole.is_complete
   return {
+    ...NEW_HOLE,
     record: {
       countOnly: isCountOnly ? hole.stroke_count : undefined,
       strokes: hole.strokes,
@@ -357,18 +460,5 @@ function fromSaved(hole: Schemas['SavedHole']): PhoneHole {
     },
     revision: hole.revision,
     savedRevision: hole.revision,
-    unanswered: [],
-    before: [],
-    wasReplaced: false,
   }
-}
-
-/** A hole on which nothing was recorded yet. */
-export const NEW_HOLE: PhoneHole = {
-  record: NOTHING,
-  revision: 0,
-  savedRevision: 0,
-  unanswered: [],
-  before: [],
-  wasReplaced: false,
 }

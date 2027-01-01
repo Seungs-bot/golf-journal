@@ -13,7 +13,7 @@ export function LoadStatus({
   if (loaded.failed) {
     return (
       <>
-        <ErrorAlert>{failure}</ErrorAlert>
+        <ErrorAlert>{`${failure} Check your signal.`}</ErrorAlert>
         <Button look="main" onClick={loaded.reload}>
           Try again
         </Button>

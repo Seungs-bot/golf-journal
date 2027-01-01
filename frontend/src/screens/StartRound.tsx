@@ -42,7 +42,7 @@ export function StartRound() {
       {(isOnline || loaded.data) && (
         <LoadStatus
           loaded={loaded}
-          failure="The Course could not be loaded. Check your signal."
+          failure="The Course could not be loaded."
         />
       )}
       {loaded.data && (

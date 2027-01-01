@@ -6,8 +6,14 @@ import { formatDate } from '../dates'
 import { Button, ErrorAlert } from '../ui/forms'
 import { Card, List, ListItem, Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
-import { isRoundSynced, unsyncedHoles, type PhoneRound } from './phoneRounds'
-import { holeCount } from './score'
+import {
+  areAllSynced,
+  isFinished,
+  isRoundSynced,
+  unsyncedHoles,
+  type PhoneRound,
+} from './phoneRounds'
+import { holeCount, scoreSoFar } from './score'
 import { SignOut } from './SignOut'
 import { usePhoneRounds } from './usePhoneRounds'
 import { holesOf } from './useRound'
@@ -16,9 +22,9 @@ const loadRounds = () => api.GET('/rounds')
 
 export function Home({ me }: { me: Schemas['Me'] }) {
   const navigate = useNavigate()
-  const { rounds: onPhone = {} } = usePhoneRounds()
+  const { phone, rounds: onPhone = {}, lostAt } = usePhoneRounds()
   const isOnline = useOnline()
-  const allSynced = Object.values(onPhone).every(isRoundSynced)
+  const allSynced = areAllSynced(onPhone)
   // Again once everything has synced, as the API then knows more, and when signal returns.
   const loaded = useLoaded(loadRounds, `${allSynced} ${isOnline}`)
   // Until the full list is there, those on this phone can already be opened.
@@ -40,6 +46,13 @@ export function Home({ me }: { me: Schemas['Me'] }) {
       <Button look="main" onClick={() => navigate('/rounds/new')}>
         Start a Round
       </Button>
+      {lostAt && (
+        <ErrorAlert
+          action={<Button onClick={() => phone.acknowledgeLoss()}>OK</Button>}
+        >
+          {`Your Scorecard at ${lostAt} was deleted on another phone. What was recorded here since is gone too.`}
+        </ErrorAlert>
+      )}
       {!loaded.data &&
         (isOnline ? (
           <LoadStatus
@@ -80,15 +93,15 @@ type RoundSummary = Schemas['RoundSummary']
 function summaryOf(round: PhoneRound): RoundSummary {
   const { id, course_name, played_on } = round.details
   const holes = holesOf(round)
-  const completed = holes.filter((hole) => hole.isComplete)
+  const { total, completed } = scoreSoFar(holes)
   return {
     id,
     course_name,
     played_on,
     hole_count: holes.length,
-    holes_completed: completed.length,
-    stroke_count: completed.reduce((sum, hole) => sum + (hole.strokeCount ?? 0), 0),
-    is_finished: round.finished !== 'no',
+    holes_completed: completed,
+    stroke_count: total,
+    is_finished: isFinished(round),
   }
 }
 
@@ -97,7 +110,7 @@ function phoneText(round: PhoneRound): string {
   const unsynced = unsyncedHoles(round)
   if (unsynced > 0) return `, ${holeCount(unsynced)} not synced yet`
   if (!isRoundSynced(round)) return ', not synced yet'
-  const replaced = holesOf(round).find((hole) => hole.wasReplaced)
+  const replaced = holesOf(round).find((hole) => hole.replaced)
   return replaced ? `, hole ${replaced.number} was changed elsewhere` : ''
 }
 

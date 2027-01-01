@@ -93,7 +93,7 @@ export function ErrorAlert({
   action,
   children,
 }: {
-  /** A Button that may fix it. */
+  /** A Button that may fix it, or two. */
   action?: ReactNode
   children: string
 }) {

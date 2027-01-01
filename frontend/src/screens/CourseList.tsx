@@ -17,7 +17,7 @@ export function CourseList({ onChoose }: { onChoose: (id: string) => void }) {
   )
   return (
     <>
-      <LoadStatus loaded={loaded} failure="The Courses could not be loaded. Check your signal." />
+      <LoadStatus loaded={loaded} failure="The Courses could not be loaded." />
       {courses.length > 0 && (
         <Card>
           <Field
