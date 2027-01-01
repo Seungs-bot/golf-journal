@@ -9,6 +9,9 @@ A companion for a golfer's improvement. The first part is the Handicap Journal, 
 The browser uses Supabase only to sign in. All data goes through the API
 ([ADR 0001](docs/adr/0001-all-data-through-fastapi.md)).
 
+This page covers running the app on your own computer. For the live app and its backups, see
+[docs/deployment.md](docs/deployment.md).
+
 ## What you need
 
 - [uv](https://docs.astral.sh/uv/), which manages Python and the backend's virtual environment
@@ -117,4 +120,5 @@ npm run lint
 - After changing an endpoint, run `npm run generate-api` in `frontend/` to update its types.
 - After changing `backend/src/golf_journal/models.py`, run
   `uv run alembic revision --autogenerate -m "what changed"` in `backend/`, check the new file in
-  `migrations/versions/`, then run `uv run alembic upgrade head`.
+  `migrations/versions/`, then run `uv run alembic upgrade head`. This
+  changes the live database, so read [Release a change](docs/deployment.md#release-a-change) first.

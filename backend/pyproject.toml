@@ -27,6 +27,10 @@ dev = [
     "pytest>=9.2.0",
 ]
 
+[tool.vercel]
+# Vercel looks for the file from this folder, so the path includes `src`.
+entrypoint = "src.golf_journal.main:app"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

@@ -21,7 +21,7 @@ In `backend/`:
 - `uv run pytest` runs all tests, against a temporary Postgres server it starts itself. Add a file path for one file.
 - `uv run mypy` checks types.
 - `uv run alembic revision --autogenerate -m "..."` writes a migration after a change to `models.py`. Tests fail if the two disagree.
-- `uv run alembic upgrade head` applies migrations to the database in `backend/.env`, which is the user's real Supabase database.
+- `uv run alembic upgrade head` applies migrations to the database in `backend/.env`, which is the live Supabase database. Run it before pushing a new migration: see `docs/deployment.md`.
 - `uv run uvicorn golf_journal.main:app --reload` serves the API on port 8000.
 
 In `frontend/`:

@@ -19,7 +19,12 @@ class Me(BaseModel):
 
 def create_app(settings: Settings) -> FastAPI:
     app = FastAPI(title="Golf Journal")
-    app.state.engine = create_engine(settings.database_url, pool_pre_ping=True)
+    app.state.engine = create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        # Supabase's transaction pooler shares connections, so prepared statements would clash.
+        connect_args={"prepare_threshold": None},
+    )
     app.state.token_verifier = TokenVerifier(settings.supabase_url)
     app.add_middleware(
         CORSMiddleware,
