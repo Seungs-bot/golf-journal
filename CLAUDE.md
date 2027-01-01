@@ -35,6 +35,6 @@ In `frontend/`:
 Build every screen from the shared components in `frontend/src/ui/`, and extend them there instead of styling a screen on its own.
 
 - `theme.css`: the one place for colours, text sizes, spacing and shape. Only the drawn clubs and one-off component dimensions are set elsewhere.
-- `layout.tsx`: pages, cards, lists and tables. `forms.tsx`: buttons, fields and errors. `LoadStatus.tsx`: loading, and trying again. `entry.tsx`: the recording screen and its groups of club, Stroke Result, putting and stroke count keys. `places.ts`: the name, photo and colour of each Stroke Result and starting position.
+- `layout.tsx`: pages, cards, lists and tables. `forms.tsx`: buttons, fields and errors. `LoadStatus.tsx`: loading, and trying again. `ConfirmPage.tsx`: asking before something that matters. `entry.tsx`: the recording screen and its groups of club, Stroke Result, putting and stroke count keys. `places.ts`: the name, photo and colour of each Stroke Result and starting position.
 - New components go in `frontend/src/samples/Samples.tsx` too. Check them at 360 x 600. Text on a photo needs a contrast of 7:1, for reading in sunlight.
 - New photos must allow use without credit, and are listed in `photos/SOURCES.md`.

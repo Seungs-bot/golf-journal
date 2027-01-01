@@ -1,28 +1,45 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
-import type { Schemas } from '../api/client'
-import { formatDate } from '../dates'
 import { Button, ErrorAlert } from '../ui/forms'
-import { Card, Page, Table, TableRow } from '../ui/layout'
+import { Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
 import { RecordHole } from './RecordHole'
-import { longScore } from './score'
-import { useRound, type Hole } from './useRound'
+import { DeleteScorecard, FinishScorecard, Scorecard } from './Scorecard'
+import { useRound } from './useRound'
 
-/** A Round: its Scorecard, or one hole of it if the address has a hole number. */
+/** A Round: its Scorecard, or the part of it that the address names. */
 export function Round() {
-  const { id = '', hole } = useParams()
+  const { id = '', part } = useParams()
   // The key keeps what is recorded in one Round out of the next.
-  return <OpenRound key={id} id={id} openNumber={hole} />
+  return <OpenRound key={id} id={id} part={part} />
 }
 
-function OpenRound({ id, openNumber }: { id: string; openNumber?: string }) {
+function OpenRound({
+  id,
+  part,
+}: {
+  id: string
+  /** A hole number, `finish`, `delete`, or nothing for the Scorecard. */
+  part?: string
+}) {
   const navigate = useNavigate()
-  const { loaded, holes, record, undo, problems, resolve } = useRound(id)
+  const {
+    loaded,
+    holes,
+    record,
+    undo,
+    problems,
+    resolve,
+    isFinished,
+    finish,
+    isDeleted,
+    deleteScorecard,
+  } = useRound(id)
   /** The hole whose completion led to the open one. */
-  const [finished, setFinished] = useState<number>()
+  const [justCompleted, setJustCompleted] = useState<number>()
   const round = loaded.data
 
+  if (isDeleted) return <Navigate to="/" replace />
   if (!round) {
     return (
       <Page title="Round" onBack={() => navigate('/')}>
@@ -30,14 +47,11 @@ function OpenRound({ id, openNumber }: { id: string; openNumber?: string }) {
       </Page>
     )
   }
-  const openScorecard = () => {
-    setFinished(undefined)
-    navigate(`/rounds/${id}`)
+  const open = (part: string | number) => {
+    setJustCompleted(undefined)
+    navigate(`/rounds/${id}/${part}`)
   }
-  const openHole = (number: number) => {
-    setFinished(undefined)
-    navigate(`/rounds/${id}/${number}`)
-  }
+  const openScorecard = () => open('')
   const alerts = problems.map((problem) => (
     <ErrorAlert
       key={problem.number}
@@ -54,91 +68,68 @@ function OpenRound({ id, openNumber }: { id: string; openNumber?: string }) {
       {problem.message}
     </ErrorAlert>
   ))
-  if (openNumber === undefined) {
+  if (part === undefined) {
     return (
       <Scorecard
         round={round}
         holes={holes}
+        isFinished={isFinished}
         alerts={alerts}
-        onOpenHole={openHole}
+        onOpenHole={open}
+        onFinish={() => open('finish')}
+        onDelete={() => open('delete')}
       />
     )
   }
-  const index = holes.findIndex((hole) => String(hole.number) === openNumber)
+  if (part === 'delete') {
+    return (
+      <DeleteScorecard
+        round={round}
+        holes={holes}
+        onConfirm={deleteScorecard}
+        onCancel={openScorecard}
+      />
+    )
+  }
+  if (part === 'finish' && !isFinished) {
+    return (
+      <FinishScorecard
+        holes={holes}
+        hasUnsaved={problems.some(({ kind }) => kind === 'failed')}
+        alerts={alerts}
+        onOpenHole={open}
+        onConfirm={finish}
+        onCancel={openScorecard}
+      />
+    )
+  }
+  const index = holes.findIndex((hole) => String(hole.number) === part)
   if (index === -1) return <Navigate to={`/rounds/${id}`} replace />
-  const next = holes.slice(index + 1).find((hole) => !hole.isComplete)
+  // On a finished Scorecard the user came to correct one hole, not to play on.
+  const next = isFinished
+    ? undefined
+    : holes.slice(index + 1).find((hole) => !hole.isComplete)
   return (
     <RecordHole
-      key={openNumber}
+      key={part}
       holes={holes}
       index={index}
-      finished={holes.find((hole) => hole.number === finished)}
+      justCompleted={holes.find((hole) => hole.number === justCompleted)}
       next={next}
       // There is room for one.
       alert={alerts[0]}
       onRecord={record}
       onUndo={undo}
       onComplete={() => {
-        if (!next) return openScorecard()
-        openHole(next.number)
-        setFinished(holes[index].number)
+        if (next) {
+          open(next.number)
+          setJustCompleted(holes[index].number)
+        } else {
+          open(isFinished ? '' : 'finish')
+        }
       }}
-      onOpenHole={openHole}
+      onOpenHole={open}
       onOpenScorecard={openScorecard}
     />
-  )
-}
-
-function Scorecard({
-  round,
-  holes,
-  alerts,
-  onOpenHole,
-}: {
-  round: Schemas['SavedRound']
-  holes: Hole[]
-  /** ErrorAlerts about holes that were not saved as recorded. */
-  alerts: ReactNode
-  onOpenHole: (number: number) => void
-}) {
-  const navigate = useNavigate()
-  const next = holes.find((hole) => !hole.isComplete)
-  return (
-    <Page title={round.course_name} onBack={() => navigate('/')}>
-      <p>
-        {formatDate(round.played_on)}, {round.tee.name} Tee
-      </p>
-      {next && (
-        <Button look="main" onClick={() => onOpenHole(next.number)}>
-          {next.strokeCount === undefined ? 'Record' : 'Continue'} hole {next.number}
-        </Button>
-      )}
-      {alerts}
-      <Card title={longScore(holes)}>
-        <Table columns={['Hole', 'Par', 'Strokes']}>
-          {holes.map(({ number, par, strokeCount, isComplete }) => (
-            <TableRow key={number} name={String(number)}>
-              {par}
-              <Button
-                aria-label={
-                  strokeCount === undefined
-                    ? `Record hole ${number}`
-                    : isComplete
-                      ? `Change hole ${number}, ${strokeCount} recorded`
-                      : `Continue hole ${number}, ${strokeCount} so far`
-                }
-                onClick={() => onOpenHole(number)}
-              >
-                {strokeCount === undefined
-                  ? '–'
-                  : isComplete
-                    ? strokeCount
-                    : `${strokeCount} so far`}
-              </Button>
-            </TableRow>
-          ))}
-        </Table>
-      </Card>
-    </Page>
   )
 }

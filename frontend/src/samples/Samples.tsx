@@ -12,6 +12,7 @@ import {
   StrokeEntry,
   StrokeResultKeys,
 } from '../ui/entry'
+import { ConfirmPage } from '../ui/ConfirmPage'
 import { Button, ErrorAlert, Field, SelectField } from '../ui/forms'
 import { Card, List, ListItem, Page, Table, TableRow, WelcomeScreen } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
@@ -28,6 +29,7 @@ const SCREENS = {
   '#list': ListSample,
   '#form': FormSample,
   '#details': DetailsSample,
+  '#confirm': ConfirmSample,
   '#loading': LoadingSample,
   '#welcome': WelcomeSample,
 }
@@ -58,6 +60,7 @@ function Index() {
         <ListItem title="List" onClick={open('#list')} />
         <ListItem title="Form" onClick={open('#form')} />
         <ListItem title="Details" onClick={open('#details')} />
+        <ListItem title="Confirm" onClick={open('#confirm')} />
         <ListItem title="Loading" onClick={open('#loading')} />
         <ListItem title="Welcome" onClick={open('#welcome')} />
       </List>
@@ -317,6 +320,21 @@ function DetailsSample() {
         </Table>
       </Card>
     </Page>
+  )
+}
+
+function ConfirmSample() {
+  return (
+    <ConfirmPage
+      title="Delete Scorecard"
+      action="Delete for good"
+      onConfirm={() => Promise.resolve(false)}
+      onCancel={open('')}
+    >
+      <Card title="Example Park">
+        <p>This cannot be undone.</p>
+      </Card>
+    </ConfirmPage>
   )
 }
 

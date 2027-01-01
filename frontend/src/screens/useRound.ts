@@ -48,7 +48,7 @@ interface LocalHole {
 /** How long to wait for an answer. Signal on a course can be too weak to fail outright. */
 const SAVE_TIMEOUT_MS = 15_000
 
-/** Loads a Round and records its holes. Each change shows at once and is saved meanwhile. */
+/** Loads a Round and changes its Scorecard. Each hole shows at once and is saved meanwhile. */
 export function useRound(id: string) {
   const load = useCallback(
     () => api.GET('/rounds/{round_id}', { params: { path: { round_id: id } } }),
@@ -60,6 +60,9 @@ export function useRound(id: string) {
   const [changed, setChanged] = useState<Record<number, LocalHole>>({})
   /** The same, for a save to see what was tapped while it waited. */
   const latest = useRef(changed)
+  /** What happened to the Scorecard since it was loaded. */
+  const [finishedNow, setFinishedNow] = useState(false)
+  const [isDeleted, setIsDeleted] = useState(false)
 
   const update = (number: number, hole: LocalHole) => {
     latest.current = { ...latest.current, [number]: hole }
@@ -157,9 +160,37 @@ export function useRound(id: string) {
     saveFailed()
   }
 
+  /** What a request about the whole Scorecard needs. */
+  const scorecardRequest = () => ({
+    params: { path: { scorecard_id: round!.scorecard.id } },
+    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+  })
+
   return {
     loaded,
     holes,
+    isFinished: finishedNow || Boolean(round?.scorecard.is_finished),
+    /** Returns or throws to say whether it worked. Trying again does no harm. */
+    finish: async () => {
+      const { response } = await api.PUT(
+        '/scorecards/{scorecard_id}/finished',
+        scorecardRequest(),
+      )
+      if (response.ok) setFinishedNow(true)
+      return response.ok
+    },
+    isDeleted,
+    /** Returns or throws to say whether it worked. Trying again does no harm. */
+    deleteScorecard: async () => {
+      const { response } = await api.DELETE(
+        '/scorecards/{scorecard_id}',
+        scorecardRequest(),
+      )
+      // It may be gone already, if the first answer was lost.
+      const isGone = response.ok || response.status === 404
+      if (isGone) setIsDeleted(true)
+      return isGone
+    },
     record: (number: number, record: HoleRecord) => {
       const hole = localHole(number)
       change(number, record, [...hole.before, hole.record])

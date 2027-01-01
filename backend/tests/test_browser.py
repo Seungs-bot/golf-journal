@@ -250,3 +250,36 @@ def test_playing_a_round(
         "SW: bunker to green +1",
     ]
     assert holes[4]["putting"] == {"first_putt_distance": "long", "putts": 5}
+
+    # Rain stops play, so Pat finishes with holes missing. It moves into the history.
+    browser_links = page.get_by_role("button", name=re.compile("Browser Links"))
+    expect(page.get_by_text("History:")).to_be_hidden()
+    browser_links.tap()
+    tap("Finish")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Finish Scorecard")
+    expect(page.get_by_text("3 holes are missing: 7, 8 and 9.")).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("^Record hole"))).to_have_count(3)
+    tap("Finish with holes missing")
+    expect(page.get_by_text("Finished with 3 holes missing")).to_be_visible()
+    tap("Back")
+    expect(page.get_by_text("History:")).to_be_visible()
+    expect(page.get_by_text("Still open:")).to_be_hidden()
+    expect(browser_links).to_contain_text("39 strokes, 3 holes missing")
+
+    # A mistake is corrected later, which leads back to the Scorecard and not to a missing hole.
+    browser_links.tap()
+    tap("Change hole 4, 7 recorded", "6")
+    corrected = "38 strokes, 14 over par after 6 holes"
+    expect(page.get_by_role("heading", name=corrected)).to_be_visible()
+    saves.wait()
+    page.reload()
+    expect(page.get_by_role("heading", name=corrected)).to_be_visible()
+
+    # Deleting asks first.
+    tap("Delete Scorecard", "Cancel")
+    expect(page.get_by_role("heading", name=corrected)).to_be_visible()
+    assert len(client.get("/rounds", headers=headers).json()) == 1
+    tap("Delete Scorecard", "Delete for good")
+    expect(page.get_by_role("button", name="Start a Round")).to_be_visible()
+    expect(browser_links).to_have_count(0)
+    assert client.get("/rounds", headers=headers).json() == []

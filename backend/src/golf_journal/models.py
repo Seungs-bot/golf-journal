@@ -151,10 +151,14 @@ class Scorecard(Base):
     round_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rounds.id"))
     player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     tee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tees.id"))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Holes can still be missing then, and can still be changed."""
 
     round: Mapped[Round] = relationship()
     tee: Mapped[Tee] = relationship()
-    holes: Mapped[list["ScorecardHole"]] = relationship(order_by="ScorecardHole.number")
+    holes: Mapped[list["ScorecardHole"]] = relationship(
+        order_by="ScorecardHole.number", cascade="all, delete-orphan"
+    )
 
 
 class ScorecardHole(Base):

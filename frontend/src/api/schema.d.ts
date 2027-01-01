@@ -151,6 +151,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scorecards/{scorecard_id}/finished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Finish Scorecard
+         * @description Finish a Scorecard, even with holes missing. Its holes can still be changed afterwards.
+         */
+        put: operations["finish_scorecard_scorecards__scorecard_id__finished_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scorecards/{scorecard_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Scorecard
+         * @description Delete the user's own Scorecard, and the Round too if nobody else has one in it.
+         */
+        delete: operations["delete_scorecard_scorecards__scorecard_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -286,6 +326,8 @@ export interface components {
             holes_completed: number;
             /** Stroke Count */
             stroke_count: number;
+            /** Is Finished */
+            is_finished: boolean;
         };
         /** SavedCourse */
         SavedCourse: {
@@ -343,6 +385,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Is Finished */
+            is_finished: boolean;
             /** Holes */
             holes: components["schemas"]["SavedHole"][];
         };
@@ -728,6 +772,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SavedHole"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_scorecard_scorecards__scorecard_id__finished_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scorecard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_scorecard_scorecards__scorecard_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scorecard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -145,6 +145,8 @@ class SavedHole(BaseModel):
 
 class SavedScorecard(BaseModel):
     id: uuid.UUID
+    is_finished: bool
+    """Holes can still be missing, and then it does not count towards handicaps."""
     holes: list[SavedHole]
     """Only those recorded so far, even if only partly."""
 
@@ -168,7 +170,9 @@ class SavedRound(BaseModel):
             tee=SavedTee.model_validate(scorecard.tee),
             holes=[NumberedHole.model_validate(hole) for hole in round_.holes],
             scorecard=SavedScorecard(
-                id=scorecard.id, holes=[SavedHole.from_hole(hole) for hole in scorecard.holes]
+                id=scorecard.id,
+                is_finished=scorecard.finished_at is not None,
+                holes=[SavedHole.from_hole(hole) for hole in scorecard.holes],
             ),
         )
 
@@ -181,6 +185,8 @@ class RoundSummary(BaseModel):
     holes_completed: int
     stroke_count: int
     """Of the completed holes."""
+    is_finished: bool
+    """Whether the user has finished their Scorecard, perhaps with holes missing."""
 
 
 @router.post("/rounds", status_code=201)
@@ -215,6 +221,7 @@ def list_rounds(user: CurrentUser, session: DatabaseSession) -> list[RoundSummar
         select(
             Round,
             CourseVersion,
+            Scorecard.finished_at,
             func.count(ScorecardHole.number),
             func.coalesce(func.sum(ScorecardHole.stroke_count), 0),
         )
@@ -223,7 +230,7 @@ def list_rounds(user: CurrentUser, session: DatabaseSession) -> list[RoundSummar
         .join(Round.course_version)
         .outerjoin(Scorecard.holes.and_(ScorecardHole.is_complete))
         .where(Scorecard.player_id == user.id)
-        .group_by(Round.id, CourseVersion.id)
+        .group_by(Round.id, CourseVersion.id, Scorecard.id)
         .order_by(Round.played_on.desc(), Round.created_at.desc())
     )
     return [
@@ -234,8 +241,9 @@ def list_rounds(user: CurrentUser, session: DatabaseSession) -> list[RoundSummar
             hole_count=version.hole_count if round_.holes_played == "all" else 9,
             holes_completed=holes_completed,
             stroke_count=stroke_count,
+            is_finished=finished_at is not None,
         )
-        for round_, version, holes_completed, stroke_count in rows
+        for round_, version, finished_at, holes_completed, stroke_count in rows
     ]
 
 
@@ -291,8 +299,37 @@ def save_hole(
     return SavedHole.from_hole(saved)
 
 
-def _own_scorecard(session: DatabaseSession, scorecard_id: uuid.UUID, user: User) -> Scorecard:
-    scorecard = session.get(Scorecard, scorecard_id)
+@router.put("/scorecards/{scorecard_id}/finished", status_code=204)
+def finish_scorecard(scorecard_id: uuid.UUID, user: CurrentUser, session: DatabaseSession) -> None:
+    """Finish a Scorecard, even with holes missing. Its holes can still be changed afterwards."""
+    scorecard = _own_scorecard(session, scorecard_id, user)
+    if scorecard.finished_at is None:
+        scorecard.finished_at = func.now()
+    session.commit()
+
+
+@router.delete("/scorecards/{scorecard_id}", status_code=204)
+def delete_scorecard(scorecard_id: uuid.UUID, user: CurrentUser, session: DatabaseSession) -> None:
+    """Delete the user's own Scorecard, and the Round too if nobody else has one in it."""
+    scorecard = _own_scorecard(session, scorecard_id, user, to_delete=True)
+    # If two Players delete theirs at once, the second waits here and sees the first one gone.
+    round_ = session.get_one(Round, scorecard.round_id, with_for_update=True)
+    session.delete(scorecard)
+    session.flush()
+    if not session.scalar(select(Scorecard.id).where(Scorecard.round_id == round_.id).limit(1)):
+        session.delete(round_)
+    session.commit()
+
+
+def _own_scorecard(
+    session: DatabaseSession, scorecard_id: uuid.UUID, user: User, *, to_delete: bool = False
+) -> Scorecard:
+    """The Scorecard, locked so that a deletion and any other change wait for each other."""
+    scorecard = session.get(
+        Scorecard,
+        scorecard_id,
+        with_for_update=True if to_delete else {"read": True, "key_share": True},
+    )
     # The same answer either way, so that nobody learns which Scorecards exist.
     if scorecard is None or scorecard.player_id != user.id:
         raise HTTPException(404, "This Scorecard does not exist.")

@@ -63,7 +63,7 @@ export function RecordHole({
   holes,
   index,
   next,
-  finished,
+  justCompleted,
   alert,
   onRecord,
   onUndo,
@@ -76,7 +76,7 @@ export function RecordHole({
   /** The hole to record after this one. */
   next?: Hole
   /** The hole that was completed just before this one opened. */
-  finished?: Hole
+  justCompleted?: Hole
   /** An ErrorAlert about a hole that was not saved as recorded. */
   alert?: ReactNode
   onRecord: (number: number, record: HoleRecord) => void
@@ -208,9 +208,9 @@ export function RecordHole({
     if (isHalfMade) return clear()
     if (place) return setPlace(undefined)
     if (hole.canUndo) return onUndo(number)
-    if (finished) {
-      onUndo(finished.number)
-      onOpenHole(finished.number)
+    if (justCompleted) {
+      onUndo(justCompleted.number)
+      onOpenHole(justCompleted.number)
     }
   }
 
@@ -301,15 +301,15 @@ export function RecordHole({
   const note = () => {
     if (countOnly !== undefined) return 'Only the number of strokes is recorded.'
     const total = shortScore(holes)
-    if (finished) {
-      return `Hole ${finished.number}: ${finished.strokeCount}. Total${total}`
+    if (justCompleted) {
+      return `Hole ${justCompleted.number}: ${justCompleted.strokeCount}. Total${total}`
     }
     return total ? `Total${total}` : 'No Strokes yet'
   }
 
   const undoesHere = isHalfMade || Boolean(place) || hole.canUndo
   // Until this hole has a Stroke, a penalty belongs to the one just completed.
-  const penalised = strokes.length > 0 || !finished ? hole : finished
+  const penalised = strokes.length > 0 || !justCompleted ? hole : justCompleted
   const lastPenalised = penalised.record.strokes.length - 1
   const [detailText, onDetail] = detail()
   return (
@@ -327,10 +327,12 @@ export function RecordHole({
         <>
           <Button
             look="quiet"
-            disabled={!undoesHere && !finished?.canUndo}
+            disabled={!undoesHere && !justCompleted?.canUndo}
             onClick={undo}
           >
-            {undoesHere || !finished ? 'Undo' : `Undo, hole ${finished.number}`}
+            {undoesHere || !justCompleted
+              ? 'Undo'
+              : `Undo, hole ${justCompleted.number}`}
           </Button>
           <Button
             look="quiet"

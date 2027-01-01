@@ -3,6 +3,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
 
+import psycopg
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
@@ -172,13 +173,15 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     assert len(list_courses()) == 2
 
 
-def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
+def test_who_can_see_and_change_a_scorecard_and_what_a_played_course_keeps(
     client: TestClient,
+    database_url: str,
     sign_in: Callable[..., dict[str, str]],
     admin: dict[str, str],
     example_park: dict[str, Any],
 ) -> None:
-    player, other = sign_in(uuid.uuid4(), "Pat Player"), sign_in(uuid.uuid4(), "Oli Other")
+    other_id = uuid.uuid4()
+    player, other = sign_in(uuid.uuid4(), "Pat Player"), sign_in(other_id, "Oli Other")
     white = example_park["tees"][1]
 
     def start(by: dict[str, str] = player, **changes: Any) -> Response:
@@ -209,19 +212,25 @@ def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
     ]
     assert round_["scorecard"]["holes"] == []
 
-    # Only the Player can see it or record on it. Not even an Admin can.
+    # Only the Player can see it, record on it, finish it or delete it. Not even an Admin can.
     url = f"/rounds/{round_['id']}"
-    hole = f"/scorecards/{round_['scorecard']['id']}/holes/10"
+    scorecard = f"/scorecards/{round_['scorecard']['id']}"
+    hole = f"{scorecard}/holes/10"
     five = {"stroke_count": 5, "revision": 1}
-    for headers, status in [({}, 401), (other, 404), (admin, 404)]:
-        assert client.get(url, headers=headers).status_code == status
-        assert client.put(hole, headers=headers, json=five).status_code == status
+
+    def check_others_are_refused() -> None:
+        for headers, status in [({}, 401), (other, 404), (admin, 404)]:
+            assert client.get(url, headers=headers).status_code == status
+            assert client.put(hole, headers=headers, json=five).status_code == status
+            assert client.put(f"{scorecard}/finished", headers=headers).status_code == status
+            assert client.delete(scorecard, headers=headers).status_code == status
+
+    check_others_are_refused()
     assert start(by={}).status_code == 401
     assert client.get("/rounds").status_code == 401
     assert client.get("/rounds", headers=other).json() == []
     assert client.get(url, headers=player).json() == round_
-    saved = client.put(hole, headers=player, json=five)
-    assert saved.status_code == 200
+    assert client.put(hole, headers=player, json=five).status_code == 200
     (listed,) = client.get("/rounds", headers=player).json()
     assert listed == {
         "id": round_["id"],
@@ -230,6 +239,28 @@ def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
         "hole_count": 9,
         "holes_completed": 1,
         "stroke_count": 5,
+        "is_finished": False,
+    }
+
+    # It can be finished with holes missing, and the Player can still correct it afterwards.
+    assert client.put(f"{scorecard}/finished", headers=player).status_code == 204
+    assert client.put(f"{scorecard}/finished", headers=player).status_code == 204
+    check_others_are_refused()
+    on_green = {"club": "9i", "starting_position": "tee", "result": "green"}
+    corrected = {
+        "revision": 2,
+        "strokes": [on_green | {"penalty_strokes": 0, "forward_drop": False}],
+        "putting": {"first_putt_distance": "short", "putts": 2},
+    }
+    saved = client.put(hole, headers=player, json=corrected)
+    assert saved.status_code == 200, saved.text
+    assert client.get("/rounds", headers=player).json() == [
+        listed | {"stroke_count": 3, "is_finished": True}
+    ]
+    assert client.get(url, headers=player).json()["scorecard"] == {
+        "id": round_["scorecard"]["id"],
+        "is_finished": True,
+        "holes": [saved.json()],
     }
 
     # A Round needs a Course with that Tee and those holes.
@@ -279,3 +310,30 @@ def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
     assert client.get(course_url, headers=player).json() == edit
     white_only = edit | {"tees": edit["tees"][1:]}
     assert client.put(course_url, headers=admin, json=white_only).status_code == 200
+
+    # A Player who deletes their Scorecard leaves the others in the Round as they were.
+    with psycopg.connect(database_url) as connection:
+        # Nobody can join a Round through the API yet.
+        connection.execute(
+            "insert into scorecards (id, round_id, player_id, tee_id) values (%s, %s, %s, %s)",
+            [others_scorecard := uuid.uuid4(), round_["id"], other_id, white["id"]],
+        )
+    others_hole = f"/scorecards/{others_scorecard}/holes/10"
+    assert client.put(others_hole, headers=other, json=corrected).status_code == 200
+    others_round = client.get(url, headers=other).json()
+    assert client.delete(scorecard, headers=player).status_code == 204
+    assert client.get(url, headers=player).status_code == 404
+    assert client.delete(scorecard, headers=player).status_code == 404
+    assert client.put(hole, headers=player, json=five).status_code == 404, "a late hole"
+    assert client.get(url, headers=other).json() == others_round
+
+    # Once every Scorecard on it is gone, the Course counts as not played.
+    left = [round_["id"] for round_ in client.get("/rounds", headers=player).json()]
+    assert set(left) == {full["id"], front["id"], short["id"]}
+    for one in (full, front):
+        deleted = client.delete(f"/scorecards/{one['scorecard']['id']}", headers=player)
+        assert deleted.status_code == 204
+    nine_white = nine_only | {"tees": nine_only["tees"][1:]}
+    assert client.put(course_url, headers=admin, json=nine_white).status_code == 409
+    assert client.delete(f"/scorecards/{others_scorecard}", headers=other).status_code == 204
+    assert client.put(course_url, headers=admin, json=nine_white).status_code == 200

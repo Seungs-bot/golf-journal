@@ -65,7 +65,7 @@ function SignedIn() {
         <Route path="/rounds/new" element={<ChooseCourse />} />
         <Route path="/rounds/new/:id" element={<StartRound />} />
         {/* One route, so that moving between holes does not load the Round again. */}
-        <Route path="/rounds/:id/:hole?" element={<Round />} />
+        <Route path="/rounds/:id/:part?" element={<Round />} />
         {/* Only hides the screens. The API is what stops anyone else. */}
         {me.is_admin && (
           <>

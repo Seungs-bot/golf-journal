@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../api/client'
 import { useLoaded } from '../api/useLoaded'
-import { Button, ErrorAlert } from '../ui/forms'
+import { ConfirmPage } from '../ui/ConfirmPage'
 import { Card, List, ListItem, Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
 
@@ -75,26 +75,21 @@ function ConfirmAdmin({
   onCancel: () => void
   onDone: () => void
 }) {
-  const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState(false)
-
   const confirm = async () => {
-    setSaving(true)
-    setFailed(false)
-    try {
-      const { response } = await api.PUT('/users/{user_id}/admin', {
-        params: { path: { user_id: user.id } },
-      })
-      if (response.ok) return onDone()
-    } catch {
-      // Reported below, like any other failure.
-    }
-    setFailed(true)
-    setSaving(false)
+    const { response } = await api.PUT('/users/{user_id}/admin', {
+      params: { path: { user_id: user.id } },
+    })
+    if (response.ok) onDone()
+    return response.ok
   }
 
   return (
-    <Page title="Make an Admin" onBack={onCancel}>
+    <ConfirmPage
+      title="Make an Admin"
+      action="Make them an Admin"
+      onConfirm={confirm}
+      onCancel={onCancel}
+    >
       <Card title={user.name}>
         <p>{joined(user)}</p>
         <p>
@@ -102,13 +97,6 @@ function ConfirmAdmin({
           other users Admins. This cannot be undone in the app.
         </p>
       </Card>
-      {failed && (
-        <ErrorAlert>That did not work. Please try again.</ErrorAlert>
-      )}
-      <Button look="main" disabled={saving} onClick={confirm}>
-        Make them an Admin
-      </Button>
-      <Button onClick={onCancel}>Cancel</Button>
-    </Page>
+    </ConfirmPage>
   )
 }

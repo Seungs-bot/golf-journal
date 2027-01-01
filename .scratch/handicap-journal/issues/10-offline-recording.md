@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-**Note:** Ticket 06 already started the sync scenario, in `backend/tests/test_sync.py`, with resends and out-of-order arrival. Extend it. Ticket 07 started the browser test, in `backend/tests/test_browser.py`, and sends holes from `frontend/src/screens/useRound.ts`, which keeps unsent ones in memory only. The API accepts any higher revision, so a phone that made several changes offline can replace a hole that the same Player recorded on another phone meanwhile. Decide how to show that.
+**Note:** Ticket 06 already started the sync scenario, in `backend/tests/test_sync.py`, with resends and out-of-order arrival. Extend it. Ticket 07 started the browser test, in `backend/tests/test_browser.py`, and sends holes from `frontend/src/screens/useRound.ts`, which keeps unsent ones in memory only. The API accepts any higher revision, so a phone that made several changes offline can replace a hole that the same Player recorded on another phone meanwhile. Decide how to show that. Since ticket 09, a Scorecard can be deleted: a hole sent to it afterwards gets a 404, which the phone still reports as "not saved", so stop sending those.
 
 - [ ] The app can be installed on a phone's home screen, and an open Round loads without signal
 - [ ] Every tap is saved on the phone first and survives closing the app

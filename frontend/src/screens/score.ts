@@ -23,6 +23,16 @@ export function shortScore(holes: Hole[]): string {
   return `: ${total} (${difference})`
 }
 
+/** Such as "2 holes are missing: 7 and 9." Empty if every hole is complete. */
+export function missingHoles(holes: Hole[]): string {
+  const missing = holes.filter((hole) => !hole.isComplete)
+  const numbers = missing.map((hole) => String(hole.number))
+  if (missing.length === 0) return ''
+  if (missing.length === 1) return `Hole ${numbers[0]} is missing.`
+  const list = new Intl.ListFormat('en-GB').format(numbers)
+  return `${missing.length} holes are missing: ${list}.`
+}
+
 export function longScore(holes: Hole[]): string {
   const { total, againstPar, completed } = scoreSoFar(holes)
   if (completed === 0) return 'No holes completed yet'

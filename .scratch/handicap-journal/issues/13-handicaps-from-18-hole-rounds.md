@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-**Note:** 9-hole Rounds are handled in ticket 14. Until then they are shown as not counted.
+**Note:** 9-hole Rounds are handled in ticket 14. Until then they are shown as not counted. Since ticket 09, `scorecards.finished_at` is set even if holes are missing. Such a Scorecard is unfinished for handicaps, so check that every hole is complete too.
 
 - [ ] The World Handicap System table and rounding rules are checked against the published rules, with the source noted
 - [ ] Both handicaps follow the steps in the technical plan
