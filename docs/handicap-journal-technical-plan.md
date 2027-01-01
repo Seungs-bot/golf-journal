@@ -25,11 +25,11 @@ Target cost: $0 a month, with a ceiling of SGD 10-20.
 
 | Table | Holds |
 |---|---|
-| `users` | Name, gender for ratings (optional), admin flag, Self-declared Handicap, saved Club Set |
+| `users` | Name, admin flag, Self-declared Handicap, saved Club Set |
 | `courses` | Official or personal, owner, shared flag, deleted flag |
 | `course_versions` | Numbered versions of a Course: name and hole count |
 | `course_holes` | Par and stroke index for each hole in a version |
-| `tees`, `tee_ratings` | Tees in a version, with Course Rating and Slope Rating by gender |
+| `tees` | Tees in a version, each with one Course Rating and Slope Rating |
 | `course_edits` | Who changed what, when, and the old values |
 | `rounds` | Course version, date, holes to be played (18, front 9 or back 9), creator, join link |
 | `scorecards` | Round, user or Guest name, who added them, Tee, Club Set for this Round, Recorder, takeover number, claim link, finished time |

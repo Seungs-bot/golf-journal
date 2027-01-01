@@ -20,19 +20,9 @@ interface DraftTee {
   /** The saved Tee it edits. */
   id?: string
   name: string
-  men: DraftRatings
-  women: DraftRatings
-}
-
-interface DraftRatings {
   courseRating: string
   slopeRating: string
 }
-
-const GENDERS = [
-  { gender: 'men', heading: 'Men' },
-  { gender: 'women', heading: 'Women' },
-] as const
 
 /** All the details of a Course. Problems found when saving are shown beside their fields. */
 export function CourseForm({
@@ -160,41 +150,22 @@ export function CourseForm({
             onChange={(event) => setTee(i, { name: event.target.value })}
             error={problems[`tees.${i}.name`]}
           />
-          <p>Leave a row empty if the Course gives no ratings for it.</p>
-          <Table columns={['For', 'Course Rating', 'Slope Rating']}>
-            {GENDERS.map(({ gender, heading }) => {
-              const setRatings = (change: Partial<DraftRatings>) =>
-                setTee(i, { [gender]: { ...tee[gender], ...change } })
-              return (
-                <TableRow key={gender} name={heading}>
-                  <Field
-                    label={`Course Rating, ${gender}`}
-                    labelHidden
-                    inputMode="decimal"
-                    value={tee[gender].courseRating}
-                    onChange={(event) =>
-                      setRatings({ courseRating: event.target.value })
-                    }
-                    error={
-                      problems[`tees.${i}.${gender}.course_rating`] ??
-                      // Both rows are empty, which is one problem for the whole Tee.
-                      (gender === 'men' ? problems[`tees.${i}`] : undefined)
-                    }
-                  />
-                  <Field
-                    label={`Slope Rating, ${gender}`}
-                    labelHidden
-                    inputMode="numeric"
-                    value={tee[gender].slopeRating}
-                    onChange={(event) =>
-                      setRatings({ slopeRating: event.target.value })
-                    }
-                    error={problems[`tees.${i}.${gender}.slope_rating`]}
-                  />
-                </TableRow>
-              )
-            })}
-          </Table>
+          <Field
+            label="Course Rating"
+            inputMode="decimal"
+            value={tee.courseRating}
+            onChange={(event) =>
+              setTee(i, { courseRating: event.target.value })
+            }
+            error={problems[`tees.${i}.course_rating`]}
+          />
+          <Field
+            label="Slope Rating"
+            inputMode="numeric"
+            value={tee.slopeRating}
+            onChange={(event) => setTee(i, { slopeRating: event.target.value })}
+            error={problems[`tees.${i}.slope_rating`]}
+          />
           {draft.tees.length > 1 && (
             <Button onClick={() => removeTee(i)}>Remove this Tee</Button>
           )}
@@ -226,8 +197,8 @@ const replaced = <T,>(items: T[], index: number, change: Partial<T>): T[] =>
 const newTee = (): DraftTee => ({
   key: crypto.randomUUID(),
   name: '',
-  men: toDraftRatings(),
-  women: toDraftRatings(),
+  courseRating: '',
+  slopeRating: '',
 })
 
 function toDraft(course?: SavedCourse): Draft {
@@ -238,22 +209,13 @@ function toDraft(course?: SavedCourse): Draft {
       par: String(course?.holes[i]?.par ?? ''),
       strokeIndex: String(course?.holes[i]?.stroke_index ?? ''),
     })),
-    tees: course?.tees.map(({ id, name, men, women }) => ({
-      key: id,
-      id,
-      name,
-      men: toDraftRatings(men),
-      women: toDraftRatings(women),
+    tees: course?.tees.map((tee) => ({
+      key: tee.id,
+      id: tee.id,
+      name: tee.name,
+      courseRating: tee.course_rating.toFixed(1),
+      slopeRating: String(tee.slope_rating),
     })) ?? [newTee()],
-  }
-}
-
-function toDraftRatings(
-  ratings?: Schemas['RatingDetails-Output'] | null,
-): DraftRatings {
-  return {
-    courseRating: ratings?.course_rating.toFixed(1) ?? '',
-    slopeRating: String(ratings?.slope_rating ?? ''),
   }
 }
 
@@ -264,20 +226,12 @@ function toDetails(draft: Draft): Schemas['CourseDetails'] {
       par: toNumber(hole.par),
       stroke_index: toNumber(hole.strokeIndex),
     })),
-    tees: draft.tees.map(({ id, name, men, women }) => ({
+    tees: draft.tees.map(({ id, name, courseRating, slopeRating }) => ({
       id,
       name,
-      men: toRatings(men),
-      women: toRatings(women),
+      course_rating: toNumber(courseRating),
+      slope_rating: toNumber(slopeRating),
     })),
-  }
-}
-
-function toRatings({ courseRating, slopeRating }: DraftRatings) {
-  if (!courseRating.trim() && !slopeRating.trim()) return null
-  return {
-    course_rating: toNumber(courseRating),
-    slope_rating: toNumber(slopeRating),
   }
 }
 

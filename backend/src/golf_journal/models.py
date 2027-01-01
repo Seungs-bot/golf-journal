@@ -1,13 +1,11 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint, false, func
+from sqlalchemy import DateTime, ForeignKey, Numeric, UniqueConstraint, false, func
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
-    attribute_keyed_dict,
     mapped_column,
     relationship,
 )
@@ -78,10 +76,6 @@ class CourseHole(Base):
     stroke_index: Mapped[int]
 
 
-Gender = Literal["men", "women"]
-"""Whose ratings they are."""
-
-
 class Tee(Base):
     __tablename__ = "tees"
     # Checked at commit, so that an edit can swap two names.
@@ -94,17 +88,5 @@ class Tee(Base):
     position: Mapped[int]
     """Its place in the Course's list of Tees, from 1."""
     name: Mapped[str]
-
-    ratings: Mapped[dict[Gender, "TeeRating"]] = relationship(
-        collection_class=attribute_keyed_dict("gender"), cascade="all, delete-orphan"
-    )
-
-
-class TeeRating(Base):
-    __tablename__ = "tee_ratings"
-
-    tee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tees.id"), primary_key=True)
-    gender: Mapped[Gender] = mapped_column(String, primary_key=True)
-    """A Tee has ratings for men, women or both."""
     course_rating: Mapped[Decimal] = mapped_column(Numeric(4, 1))
     slope_rating: Mapped[int]

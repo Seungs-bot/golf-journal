@@ -47,19 +47,13 @@ def upgrade() -> None:
         ),
         sa.Column("position", sa.Integer(), nullable=False),
         sa.Column("name", sa.String(), nullable=False),
-        sa.UniqueConstraint("course_version_id", "name", deferrable=True, initially="DEFERRED"),
-    )
-    op.create_table(
-        "tee_ratings",
-        sa.Column("tee_id", sa.Uuid(), sa.ForeignKey("tees.id"), primary_key=True),
-        sa.Column("gender", sa.String(), primary_key=True),
         sa.Column("course_rating", sa.Numeric(4, 1), nullable=False),
         sa.Column("slope_rating", sa.Integer(), nullable=False),
+        sa.UniqueConstraint("course_version_id", "name", deferrable=True, initially="DEFERRED"),
     )
 
 
 def downgrade() -> None:
-    op.drop_table("tee_ratings")
     op.drop_table("tees")
     op.drop_table("course_holes")
     op.drop_table("course_versions")

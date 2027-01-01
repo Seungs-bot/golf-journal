@@ -9,7 +9,7 @@
 **Status:** ready-for-agent
 
 - [ ] The user picks any Course they can see, then 18 holes, or the front or back 9 of an 18-hole Course
-- [ ] The user picks a Tee, and which ratings apply if they differ by gender
+- [ ] The user picks a Tee, which decides the ratings used
 - [ ] Each hole can be saved as a Count-only Hole and changed afterwards
 - [ ] The running total and score against par are shown
 - [ ] An open Round can be left and resumed, including after closing the app

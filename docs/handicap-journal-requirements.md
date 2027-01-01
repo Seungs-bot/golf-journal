@@ -15,7 +15,7 @@ Help a golfer see which part of their play costs them strokes, and whether their
 
 ## 2. Courses
 
-- 2.1 A Course has a name, 9 or 18 holes, a par for each hole, a stroke index for each hole, and one or more Tees. Each Tee has a Course Rating and Slope Rating, which can differ by gender.
+- 2.1 A Course has a name, 9 or 18 holes, a par for each hole, a stroke index for each hole, and one or more Tees. Each Tee has a Course Rating and Slope Rating, used for every Player whatever their gender.
 - 2.2 Only Admins add and edit Official Courses. All details are compulsory.
 - 2.3 Any user can create a Personal Course, and only its owner can edit it. Ratings and stroke index are optional.
 - 2.4 A Personal Course is private until its owner shares it with everyone. Everyone in a Round can see the Course being played.

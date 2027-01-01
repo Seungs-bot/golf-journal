@@ -143,20 +143,6 @@ export interface components {
             /** Is Admin */
             is_admin: boolean;
         };
-        /** RatingDetails */
-        "RatingDetails-Input": {
-            /** Course Rating */
-            course_rating: number | string;
-            /** Slope Rating */
-            slope_rating: number;
-        };
-        /** RatingDetails */
-        "RatingDetails-Output": {
-            /** Course Rating */
-            course_rating: number;
-            /** Slope Rating */
-            slope_rating: number;
-        };
         /** SavedCourse */
         SavedCourse: {
             /**
@@ -182,8 +168,10 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            men?: components["schemas"]["RatingDetails-Output"] | null;
-            women?: components["schemas"]["RatingDetails-Output"] | null;
+            /** Course Rating */
+            course_rating: number;
+            /** Slope Rating */
+            slope_rating: number;
         };
         /** TeeDetails */
         TeeDetails: {
@@ -191,8 +179,10 @@ export interface components {
             id?: string | null;
             /** Name */
             name: string;
-            men?: components["schemas"]["RatingDetails-Input"] | null;
-            women?: components["schemas"]["RatingDetails-Input"] | null;
+            /** Course Rating */
+            course_rating: number | string;
+            /** Slope Rating */
+            slope_rating: number;
         };
         /** UserSummary */
         UserSummary: {

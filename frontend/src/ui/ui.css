@@ -107,8 +107,6 @@
 }
 
 .table tbody th {
-  /* Room for "Women" on one line, while a longer name can still break anywhere. */
-  min-width: 4.25rem;
   vertical-align: middle;
   overflow-wrap: anywhere;
 }

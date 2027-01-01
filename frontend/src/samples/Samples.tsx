@@ -209,11 +209,11 @@ function DetailsSample() {
       <p>Official, 18 holes, par 72</p>
       <Card title="Tees">
         <Table columns={['Tee', 'Course Rating', 'Slope Rating']}>
-          <TableRow name="Blue, men">
+          <TableRow name="Blue">
             {'72.4'}
             {131}
           </TableRow>
-          <TableRow name="A Tee with a long name, women">
+          <TableRow name="A Tee with a long name">
             {'75.6'}
             {137}
           </TableRow>

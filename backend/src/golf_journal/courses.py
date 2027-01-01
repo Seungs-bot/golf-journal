@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 
 from golf_journal.auth import CurrentAdmin, CurrentUser
 from golf_journal.database import DatabaseSession
-from golf_journal.models import Course, CourseHole, CourseVersion, Gender, Tee, TeeRating
+from golf_journal.models import Course, CourseHole, CourseVersion, Tee
 
 router = APIRouter(tags=["courses"])
 
@@ -75,24 +75,14 @@ class HoleDetails(BaseModel):
     stroke_index: StrokeIndex
 
 
-class RatingDetails(BaseModel):
+class TeeDetails(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    course_rating: CourseRating
-    slope_rating: SlopeRating
-
-
-class TeeDetails(BaseModel):
     id: uuid.UUID | None = None
     """Which Tee of the Course this edits. Leave out for a new one."""
     name: Name
-    men: RatingDetails | None = None
-    women: RatingDetails | None = None
-
-    def ratings(self) -> dict[Gender, RatingDetails]:
-        """The ratings that were entered."""
-        both: dict[Gender, RatingDetails | None] = {"men": self.men, "women": self.women}
-        return {gender: ratings for gender, ratings in both.items() if ratings}
+    course_rating: CourseRating
+    slope_rating: SlopeRating
 
 
 class CourseDetails(BaseModel):
@@ -141,17 +131,14 @@ class CourseDetails(BaseModel):
             if tee.name.casefold() in names:
                 yield ("tees", i, "name"), "This name is already used by another Tee."
             names.add(tee.name.casefold())
-            if not tee.ratings():
-                yield ("tees", i), "Enter the ratings for men, women or both."
             if (hole_count := len(self.holes)) not in COURSE_RATING_RANGES:
                 continue
             lowest, highest = COURSE_RATING_RANGES[hole_count]
-            for gender, ratings in tee.ratings().items():
-                if not lowest <= ratings.course_rating <= highest:
-                    yield (
-                        ("tees", i, gender, "course_rating"),
-                        f"Enter a Course Rating from {lowest} to {highest} for {hole_count} holes.",
-                    )
+            if not lowest <= tee.course_rating <= highest:
+                yield (
+                    ("tees", i, "course_rating"),
+                    f"Enter a Course Rating from {lowest} to {highest} for {hole_count} holes.",
+                )
 
 
 class SavedTee(TeeDetails):
@@ -172,17 +159,7 @@ class SavedCourse(BaseModel):
             version=version.number,
             name=version.name,
             holes=[HoleDetails.model_validate(hole) for hole in version.holes],
-            tees=[
-                SavedTee(
-                    id=tee.id,
-                    name=tee.name,
-                    **{
-                        gender: RatingDetails.model_validate(rating)
-                        for gender, rating in tee.ratings.items()
-                    },
-                )
-                for tee in version.tees
-            ],
+            tees=[SavedTee.model_validate(tee) for tee in version.tees],
         )
 
 
@@ -259,13 +236,7 @@ def _fill_in(version: CourseVersion, details: CourseDetails) -> None:
         tee = (saved_tees.pop(entered.id, None) if entered.id else None) or Tee()
         tee.position = position
         tee.name = entered.name
-        tee.ratings = {
-            gender: TeeRating(
-                gender=gender,
-                course_rating=rating.course_rating,
-                slope_rating=rating.slope_rating,
-            )
-            for gender, rating in entered.ratings().items()
-        }
+        tee.course_rating = entered.course_rating
+        tee.slope_rating = entered.slope_rating
         tees.append(tee)
     version.tees = tees

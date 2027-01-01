@@ -1,6 +1,6 @@
-import { Fragment, useCallback } from 'react'
+import { useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, type Schemas } from '../api/client'
+import { api } from '../api/client'
 import { useLoaded } from '../api/useLoaded'
 import { Button } from '../ui/forms'
 import { Card, Page, Table, TableRow } from '../ui/layout'
@@ -31,13 +31,11 @@ export function Course({ isAdmin }: { isAdmin: boolean }) {
           </p>
           <Card title="Tees">
             <Table columns={['Tee', 'Course Rating', 'Slope Rating']}>
-              {course.tees.map(({ id, name, men, women }) => (
-                <Fragment key={id}>
-                  {men && <RatingRow name={`${name}, men`} ratings={men} />}
-                  {women && (
-                    <RatingRow name={`${name}, women`} ratings={women} />
-                  )}
-                </Fragment>
+              {course.tees.map((tee) => (
+                <TableRow key={tee.id} name={tee.name}>
+                  {tee.course_rating.toFixed(1)}
+                  {tee.slope_rating}
+                </TableRow>
               ))}
             </Table>
           </Card>
@@ -59,21 +57,6 @@ export function Course({ isAdmin }: { isAdmin: boolean }) {
         </>
       )}
     </Page>
-  )
-}
-
-function RatingRow({
-  name,
-  ratings,
-}: {
-  name: string
-  ratings: Schemas['RatingDetails-Output']
-}) {
-  return (
-    <TableRow name={name}>
-      {ratings.course_rating.toFixed(1)}
-      {ratings.slope_rating}
-    </TableRow>
   )
 }
 

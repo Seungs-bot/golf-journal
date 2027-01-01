@@ -57,16 +57,8 @@ EXAMPLE_PARK: dict[str, Any] = {
         for par, index in zip(PARS, STROKE_INDEXES, strict=True)
     ],
     "tees": [
-        {
-            "name": "Blue",
-            "men": {"course_rating": 72.4, "slope_rating": 131},
-            "women": None,
-        },
-        {
-            "name": "White",
-            "men": {"course_rating": 70, "slope_rating": 125},
-            "women": {"course_rating": 75.6, "slope_rating": 137},
-        },
+        {"name": "Blue", "course_rating": 72.4, "slope_rating": 131},
+        {"name": "White", "course_rating": 70, "slope_rating": 125},
     ],
 }
 
@@ -92,7 +84,7 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     nine_holes = {
         "name": "another Course",
         "holes": [{"par": 3, "stroke_index": index} for index in range(9, 0, -1)],
-        "tees": [{"name": "Red", "women": {"course_rating": 27.5, "slope_rating": 80}}],
+        "tees": [{"name": "Red", "course_rating": 27.5, "slope_rating": 80}],
     }
     assert client.post("/courses", headers=admin, json=nine_holes).status_code == 201
 
@@ -111,8 +103,8 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
         name="  ",
         holes=[{"par": None, "stroke_index": 0}, {"par": 7, "stroke_index": 1.5}, *holes[2:]],
         tees=[
-            {"name": "", "men": {"course_rating": None, "slope_rating": 54}},
-            {"name": "Red", "women": {"course_rating": 71.25, "slope_rating": 156}},
+            {"name": "", "course_rating": None, "slope_rating": 54},
+            {"name": "Red", "course_rating": 71.25, "slope_rating": 156},
         ],
     ) == {
         "name": "Enter a name of up to 100 characters.",
@@ -121,10 +113,10 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
         "holes.1.par": "Enter a par from 3 to 6.",
         "holes.1.stroke_index": "Enter a stroke index from 1 to 18.",
         "tees.0.name": "Enter a name of up to 100 characters.",
-        "tees.0.men.course_rating": "Enter a Course Rating such as 71.4.",
-        "tees.0.men.slope_rating": "Enter a Slope Rating from 55 to 155.",
-        "tees.1.women.course_rating": "Enter a Course Rating such as 71.4.",
-        "tees.1.women.slope_rating": "Enter a Slope Rating from 55 to 155.",
+        "tees.0.course_rating": "Enter a Course Rating such as 71.4.",
+        "tees.0.slope_rating": "Enter a Slope Rating from 55 to 155.",
+        "tees.1.course_rating": "Enter a Course Rating such as 71.4.",
+        "tees.1.slope_rating": "Enter a Slope Rating from 55 to 155.",
     }
     assert problems(
         EXAMPLE_PARK,
@@ -132,14 +124,12 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
         tees=[
             blue,
             white | {"name": " blue "},
-            {"name": "Red"},
-            {"name": "Gold", "men": {"course_rating": 35.2, "slope_rating": 113}},
+            {"name": "Gold", "course_rating": 35.2, "slope_rating": 113},
         ],
     ) == {
         "holes.6.stroke_index": "3 is already used on hole 2.",
         "tees.1.name": "This name is already used by another Tee.",
-        "tees.2": "Enter the ratings for men, women or both.",
-        "tees.3.men.course_rating": "Enter a Course Rating from 45 to 90 for 18 holes.",
+        "tees.2.course_rating": "Enter a Course Rating from 45 to 90 for 18 holes.",
     }
     assert problems(EXAMPLE_PARK, holes=holes[:17], tees=[]) == {
         "holes": "A Course has 9 or 18 holes.",
@@ -147,7 +137,7 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     }
     nine_from_long_course = problems(nine_holes, holes=holes[9:], tees=[blue])
     assert nine_from_long_course["holes.2.stroke_index"] == "Enter a stroke index from 1 to 9."
-    assert nine_from_long_course["tees.0.men.course_rating"] == (
+    assert nine_from_long_course["tees.0.course_rating"] == (
         "Enter a Course Rating from 20 to 45 for 9 holes."
     )
 
@@ -160,13 +150,13 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     assert client.get(url, headers=golfer).json() == added.json()
     assert client.get(f"/courses/{uuid.uuid4()}", headers=golfer).status_code == 404
 
-    # An edit that swaps two stroke indexes, swaps the Tees' names, and replaces a rating.
+    # An edit that swaps two stroke indexes, swaps the Tees' names, and changes a rating.
     edit = deepcopy(added.json())
     blue, white = edit["tees"]
     first, second = edit["holes"][:2]
     first["stroke_index"], second["stroke_index"] = second["stroke_index"], first["stroke_index"]
     blue["name"], white["name"] = white["name"], blue["name"]
-    blue["men"], blue["women"] = None, {"course_rating": 71.1, "slope_rating": 120}
+    blue["course_rating"], blue["slope_rating"] = 71.1, 120
 
     for headers, status in [({}, 401), (golfer, 403)]:
         assert client.get("/courses", headers=headers).status_code == (401 if not headers else 200)
@@ -184,8 +174,10 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
 
     # Going down to 9 holes, with one Tee removed and a new one that takes over its name.
     shorter = deepcopy(nine_holes) | {
-        "tees": [white | {"men": {"course_rating": 35, "slope_rating": 113}, "women": None}]
-        + [blue | {"id": None, "men": None, "women": {"course_rating": 36.2, "slope_rating": 113}}]
+        "tees": [
+            white | {"course_rating": 35, "slope_rating": 113},
+            blue | {"id": None, "course_rating": 36.2, "slope_rating": 113},
+        ]
     }
     assert client.put(url, headers=admin, json=shorter).status_code == 200
     now = client.get(url, headers=golfer).json()
