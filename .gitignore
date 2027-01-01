@@ -1,0 +1,25 @@
+# Secrets and local settings (the .env.example files are committed)
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Frontend packages
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+.vercel/
+
+# Editors and systems
+.vscode/
+.idea/
+.DS_Store
+*.log
