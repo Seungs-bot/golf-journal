@@ -4,7 +4,7 @@
 
 **What to build:** An Admin adds and edits Official Courses, and every user can browse them.
 
-**Blocked by:** 02 (Project setup and Google login)
+**Blocked by:** 02 (Project setup and Google login), 21 (Visual style)
 
 **Status:** ready-for-agent
 
