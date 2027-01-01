@@ -3,14 +3,10 @@ from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
 
-import psycopg
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
-
-def make_first_admin(database_url: str, user_id: uuid.UUID) -> None:
-    """The step in the README. The API cannot do it."""
-    with psycopg.connect(database_url) as connection:
-        connection.execute("update users set is_admin = true where id = %s", [user_id])
+from conftest import EXAMPLE_PARK, add_course, make_first_admin
 
 
 def test_who_can_appoint_admins(
@@ -46,21 +42,6 @@ def test_who_can_appoint_admins(
     assert client.get("/me", headers=ben).json()["is_admin"] is True
     assert client.get("/users", headers=cat).status_code == 403
     assert appoint("Cat Golfer", by=ben) == 204
-
-
-PARS = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5]
-STROKE_INDEXES = [7, 3, 17, 1, 11, 9, 15, 5, 13, 8, 2, 18, 6, 12, 4, 16, 10, 14]
-EXAMPLE_PARK: dict[str, Any] = {
-    "name": "Example Park",
-    "holes": [
-        {"par": par, "stroke_index": index}
-        for par, index in zip(PARS, STROKE_INDEXES, strict=True)
-    ],
-    "tees": [
-        {"name": "Blue", "course_rating": 72.4, "slope_rating": 131},
-        {"name": "White", "course_rating": 70, "slope_rating": 125},
-    ],
-}
 
 
 def without_ids(course: dict[str, Any]) -> dict[str, Any]:
@@ -185,3 +166,111 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     assert now["tees"][0]["id"] == white["id"]
     assert now["tees"][1]["id"] != blue["id"]
     assert len(client.get("/courses", headers=golfer).json()) == 2
+
+
+def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
+    client: TestClient,
+    sign_in: Callable[..., dict[str, str]],
+    admin: dict[str, str],
+    example_park: dict[str, Any],
+) -> None:
+    player, other = sign_in(uuid.uuid4(), "Pat Player"), sign_in(uuid.uuid4(), "Oli Other")
+    white = example_park["tees"][1]
+
+    def start(by: dict[str, str] = player, **changes: Any) -> Response:
+        choices = {
+            "course_id": example_park["id"],
+            "tee_id": white["id"],
+            "holes_played": "back_9",
+            "played_on": "2027-01-02",
+        }
+        return client.post("/rounds", headers=by, json=choices | changes)
+
+    started = start()
+    assert started.status_code == 201, started.text
+    round_ = started.json()
+    assert round_["course_name"] == "Example Park"
+    assert round_["played_on"] == "2027-01-02"
+    assert round_["tee"] == white
+    assert [(h["number"], h["par"], h["stroke_index"]) for h in round_["holes"]] == [
+        (10, 4, 8),
+        (11, 4, 2),
+        (12, 3, 18),
+        (13, 5, 6),
+        (14, 4, 12),
+        (15, 4, 4),
+        (16, 3, 16),
+        (17, 4, 10),
+        (18, 5, 14),
+    ]
+    assert round_["scorecard"]["holes"] == []
+
+    # Only the Player can see it or record on it. Not even an Admin can.
+    url = f"/rounds/{round_['id']}"
+    hole = f"/scorecards/{round_['scorecard']['id']}/holes/10"
+    five = {"stroke_count": 5, "revision": 1}
+    for headers, status in [({}, 401), (other, 404), (admin, 404)]:
+        assert client.get(url, headers=headers).status_code == status
+        assert client.put(hole, headers=headers, json=five).status_code == status
+    assert start(by={}).status_code == 401
+    assert client.get("/rounds").status_code == 401
+    assert client.get("/rounds", headers=other).json() == []
+    assert client.get(url, headers=player).json() == round_
+    assert client.put(hole, headers=player, json=five).status_code == 200
+    (listed,) = client.get("/rounds", headers=player).json()
+    assert listed == {
+        "id": round_["id"],
+        "course_name": "Example Park",
+        "played_on": "2027-01-02",
+        "hole_count": 9,
+        "holes_recorded": 1,
+        "stroke_count": 5,
+    }
+
+    # A Round needs a Course with that Tee and those holes.
+    nine_holes = add_course(
+        client,
+        admin,
+        name="Nine Oaks",
+        holes=[{"par": 3, "stroke_index": index} for index in range(1, 10)],
+        tees=[{"name": "Red", "course_rating": 27.5, "slope_rating": 80}],
+    )
+    on_nine_holes = {"course_id": nine_holes["id"], "tee_id": nine_holes["tees"][0]["id"]}
+    assert start(course_id=str(uuid.uuid4())).status_code == 404
+    assert start(course_id=nine_holes["id"]).status_code == 409, "the Tee is of another Course"
+    assert start(**on_nine_holes, holes_played="back_9").status_code == 409
+    short = start(**on_nine_holes, holes_played="all").json()
+    assert [h["number"] for h in short["holes"]] == list(range(1, 10))
+    full = start(holes_played="all").json()
+    assert len(full["holes"]) == 18
+    front = start(holes_played="front_9").json()
+    assert [h["number"] for h in front["holes"]] == list(range(1, 10))
+
+    # Correcting a played Course also corrects its Rounds, but cannot take away what they need.
+    course_url = f"/courses/{example_park['id']}"
+    edit = deepcopy(example_park)
+    edit["holes"][9]["par"] = 5
+    edit["tees"][1]["course_rating"] = 69.5
+    assert client.put(course_url, headers=admin, json=edit).status_code == 200
+    now = client.get(url, headers=player).json()
+    assert (now["holes"][0]["par"], now["tee"]["course_rating"]) == (5, 69.5)
+    assert now["scorecard"]["holes"] == [{"number": 10} | five]
+
+    blue_only = edit | {"tees": edit["tees"][:1]}
+    refused = client.put(course_url, headers=admin, json=blue_only)
+    assert (refused.status_code, refused.json()["detail"]) == (
+        409,
+        "The White Tee has been played, so it cannot be removed.",
+    )
+    nine_only = edit | {
+        "holes": nine_holes["holes"],
+        "tees": [tee | {"course_rating": 35} for tee in edit["tees"]],
+    }
+    refused = client.put(course_url, headers=admin, json=nine_only)
+    assert (refused.status_code, refused.json()["detail"]) == (
+        409,
+        "This Course has been played, so its number of holes cannot change.",
+    )
+    assert client.get(course_url, headers=player).json() == edit
+    white_only = edit | {"tees": edit["tees"][1:]}
+    assert client.put(course_url, headers=admin, json=white_only).status_code == 200

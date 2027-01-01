@@ -111,6 +111,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Fields stay at the top, in line with each other when one has an error below it. */
+.table tr:has(.button) td {
+  vertical-align: middle;
+}
+
 .error {
   color: var(--error);
 }
@@ -248,7 +253,7 @@
   font-weight: var(--heavy);
 }
 
-.ball-on {
+.hole-detail {
   min-height: var(--tap-min);
   margin-top: var(--space-0);
   padding: 0 var(--space-2);
@@ -421,15 +426,19 @@
   filter: saturate(0.4) brightness(0.7);
 }
 
-.key-putts {
+.key-number {
   font-size: var(--text-title);
 }
 
-.key-putts:disabled {
+.key-number small {
+  font-size: var(--text-hole);
+}
+
+.key-number:disabled {
   background: var(--key-disabled);
 }
 
-.key-putts svg {
+.key-number svg {
   display: block;
   width: 90%;
   height: 1rem;

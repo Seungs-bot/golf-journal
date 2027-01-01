@@ -5,6 +5,7 @@ import {
   ExactPuttsKeys,
   FirstPuttDistanceKeys,
   PuttsKeys,
+  StrokeCountKeys,
   StrokeResultKeys,
   type Club,
   type FirstPuttDistance,
@@ -19,6 +20,7 @@ import hazard from '../ui/photos/hazard.webp'
 const SCREENS = {
   '#stroke': StrokeSample,
   '#putting': PuttingSample,
+  '#count': CountSample,
   '#list': ListSample,
   '#form': FormSample,
   '#details': DetailsSample,
@@ -47,6 +49,7 @@ function Index() {
       <List>
         <ListItem title="Stroke entry" onClick={open('#stroke')} />
         <ListItem title="Putting entry" onClick={open('#putting')} />
+        <ListItem title="Stroke count entry" onClick={open('#count')} />
         <ListItem title="List" onClick={open('#list')} />
         <ListItem title="Form" onClick={open('#form')} />
         <ListItem title="Details" onClick={open('#details')} />
@@ -88,8 +91,8 @@ function StrokeSample() {
   return (
     <EntryScreen
       title="Hole 4, par 4"
-      ballOn="Rough"
-      onMoveBall={nothing}
+      detail="Ball on: Rough"
+      onDetail={nothing}
       strokes={4}
       trail="Driver › Rough · 5i › Rough · 7i › OB / lost +1"
       trailAction={<Button>Forward drop: +2</Button>}
@@ -114,8 +117,8 @@ function PuttingSample() {
   return (
     <EntryScreen
       title="Hole 4, par 4"
-      ballOn="Green"
-      onMoveBall={nothing}
+      detail="Ball on: Green"
+      onDetail={nothing}
       strokes={2}
       trail="Driver › Fairway · 7i › Green"
       footer={footer}
@@ -131,6 +134,33 @@ function PuttingSample() {
           />
         </>
       )}
+    </EntryScreen>
+  )
+}
+
+function CountSample() {
+  const [strokes, setStrokes] = useState<number>()
+  return (
+    <EntryScreen
+      title="Hole 14, par 4"
+      detail="Scorecard: 68 (+15)"
+      onDetail={nothing}
+      strokes={strokes}
+      footer={
+        <>
+          <Button look="quiet">‹ Hole 13</Button>
+          <Button look="quiet">Hole 15 ›</Button>
+        </>
+      }
+    >
+      <ErrorAlert>
+        Not saved. Check your signal, then tap the number again.
+      </ErrorAlert>
+      <StrokeCountKeys
+        selected={strokes}
+        disabled={false}
+        onSelect={setStrokes}
+      />
     </EntryScreen>
   )
 }
@@ -216,6 +246,18 @@ function DetailsSample() {
           <TableRow name="A Tee with a long name">
             {'75.6'}
             {137}
+          </TableRow>
+        </Table>
+      </Card>
+      <Card title="9 strokes, level with par after 2 holes">
+        <Table columns={['Hole', 'Par', 'Strokes']}>
+          <TableRow name="1">
+            {4}
+            <Button>5</Button>
+          </TableRow>
+          <TableRow name="2">
+            {5}
+            <Button>4</Button>
           </TableRow>
         </Table>
       </Card>

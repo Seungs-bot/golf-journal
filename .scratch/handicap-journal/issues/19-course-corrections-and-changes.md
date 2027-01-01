@@ -8,6 +8,8 @@
 
 **Status:** ready-for-agent
 
+**Note:** Since ticket 06, an edit that removes a played Tee, or changes the number of holes of a played version, is refused. Keep that for Course Corrections. A Course Change must allow both, and the refusal should then suggest one.
+
 - [ ] Saving an edit asks whether it is a Course Correction or a Course Change, explaining each in plain words
 - [ ] A Course Correction updates the existing version, so past handicaps and statistics are recalculated
 - [ ] A Course Change creates a new version used only by future Rounds

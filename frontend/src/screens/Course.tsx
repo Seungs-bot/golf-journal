@@ -1,20 +1,10 @@
-import { useCallback } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { api } from '../api/client'
-import { useLoaded } from '../api/useLoaded'
 import { Button } from '../ui/forms'
 import { Card, Page, Table, TableRow } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
 import { CourseForm } from './CourseForm'
-
-function useCourse() {
-  const { id = '' } = useParams()
-  const load = useCallback(
-    () => api.GET('/courses/{course_id}', { params: { path: { course_id: id } } }),
-    [id],
-  )
-  return { id, loaded: useLoaded(load) }
-}
+import { useCourse } from './useCourse'
 
 export function Course({ isAdmin }: { isAdmin: boolean }) {
   const navigate = useNavigate()

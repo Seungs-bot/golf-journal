@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine
 
-from golf_journal import courses, users
+from golf_journal import courses, rounds, users
 from golf_journal.auth import TokenVerifier
 from golf_journal.settings import Settings
 
@@ -24,4 +24,5 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.include_router(users.router)
     app.include_router(courses.router)
+    app.include_router(rounds.router)
     return app

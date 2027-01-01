@@ -77,7 +77,7 @@ export function Table({
   )
 }
 
-/** Each child is one cell. It can be a Field with `labelHidden`. */
+/** Each child is one cell. It can be a Button, or a Field with `labelHidden`. */
 export function TableRow({
   name,
   children,

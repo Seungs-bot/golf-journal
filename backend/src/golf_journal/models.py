@@ -1,6 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from sqlalchemy import DateTime, ForeignKey, Numeric, UniqueConstraint, false, func
 from sqlalchemy.orm import (
@@ -9,6 +10,10 @@ from sqlalchemy.orm import (
     mapped_column,
     relationship,
 )
+
+
+HolesPlayed = Literal["all", "front_9", "back_9"]
+"""Which holes of its Course a Round is played on."""
 
 
 class Base(DeclarativeBase):
@@ -90,3 +95,46 @@ class Tee(Base):
     name: Mapped[str]
     course_rating: Mapped[Decimal] = mapped_column(Numeric(4, 1))
     slope_rating: Mapped[int]
+
+
+class Round(Base):
+    __tablename__ = "rounds"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    course_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course_versions.id"))
+    played_on: Mapped[date]
+    """The date where it is played, which can differ from the date in UTC."""
+    holes_played: Mapped[HolesPlayed]
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    course_version: Mapped[CourseVersion] = relationship()
+
+
+class Scorecard(Base):
+    __tablename__ = "scorecards"
+    __table_args__ = (UniqueConstraint("round_id", "player_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    round_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rounds.id"))
+    player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    tee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tees.id"))
+
+    round: Mapped[Round] = relationship()
+    tee: Mapped[Tee] = relationship()
+    holes: Mapped[list["ScorecardHole"]] = relationship(order_by="ScorecardHole.number")
+
+
+class ScorecardHole(Base):
+    """A hole as last recorded. Holes not recorded yet have no row."""
+
+    __tablename__ = "scorecard_holes"
+
+    scorecard_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scorecards.id"), primary_key=True)
+    number: Mapped[int] = mapped_column(primary_key=True)
+    """Its number on the Course, so the back 9 starts at 10."""
+    stroke_count: Mapped[int]
+    revision: Mapped[int]
+    """Goes up each time the Recorder changes the hole, so that an older copy is recognised."""

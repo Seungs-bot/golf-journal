@@ -169,3 +169,49 @@ def sign_in(supabase: SupabaseAuth) -> Callable[..., dict[str, str]]:
         return {"Authorization": f"Bearer {supabase.sign(supabase.claims(user_id, name))}"}
 
     return headers
+
+
+def make_first_admin(database_url: str, user_id: uuid.UUID) -> None:
+    """The step in the README. The API cannot do it."""
+    with psycopg.connect(database_url) as connection:
+        connection.execute("update users set is_admin = true where id = %s", [user_id])
+
+
+PARS = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5]
+STROKE_INDEXES = [7, 3, 17, 1, 11, 9, 15, 5, 13, 8, 2, 18, 6, 12, 4, 16, 10, 14]
+EXAMPLE_PARK: dict[str, Any] = {
+    "name": "Example Park",
+    "holes": [
+        {"par": par, "stroke_index": index}
+        for par, index in zip(PARS, STROKE_INDEXES, strict=True)
+    ],
+    "tees": [
+        {"name": "Blue", "course_rating": 72.4, "slope_rating": 131},
+        {"name": "White", "course_rating": 70, "slope_rating": 125},
+    ],
+}
+
+
+def add_course(client: TestClient, admin: dict[str, str], **changes: Any) -> dict[str, Any]:
+    """Example Park as an Official Course, or a variation on it."""
+    response = client.post("/courses", headers=admin, json=EXAMPLE_PARK | changes)
+    assert response.status_code == 201, response.text
+    course: dict[str, Any] = response.json()
+    return course
+
+
+@pytest.fixture
+def admin(
+    client: TestClient, database_url: str, sign_in: Callable[..., dict[str, str]]
+) -> dict[str, str]:
+    """Request headers for an Admin."""
+    user_id = uuid.uuid4()
+    headers = sign_in(user_id, "Ann Admin")
+    client.get("/me", headers=headers)
+    make_first_admin(database_url, user_id)
+    return headers
+
+
+@pytest.fixture
+def example_park(client: TestClient, admin: dict[str, str]) -> dict[str, Any]:
+    return add_course(client, admin)

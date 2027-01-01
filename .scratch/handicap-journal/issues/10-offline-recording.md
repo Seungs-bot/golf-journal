@@ -8,6 +8,8 @@
 
 **Status:** ready-for-agent
 
+**Note:** Ticket 06 already started the sync scenario, in `backend/tests/test_sync.py`, with resends and out-of-order arrival. Extend it.
+
 - [ ] The app can be installed on a phone's home screen, and an open Round loads without signal
 - [ ] Every tap is saved on the phone first and survives closing the app
 - [ ] Holes sync when signal returns or the app is opened

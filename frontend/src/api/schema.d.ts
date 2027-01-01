@@ -91,10 +91,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rounds
+         * @description The user's own Rounds, newest first.
+         */
+        get: operations["list_rounds_rounds_get"];
+        put?: never;
+        /** Start Round */
+        post: operations["start_round_rounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rounds/{round_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Round */
+        get: operations["get_round_rounds__round_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scorecards/{scorecard_id}/holes/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Hole
+         * @description Save a hole, unless a newer revision is here already. Returns what is now saved.
+         *
+         *     So a hole can be sent twice, or arrive after a later change to it, without harm.
+         */
+        put: operations["save_hole_scorecards__scorecard_id__holes__number__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * CountOnlyHole
+         * @description A whole hole, as the Recorder sends it.
+         */
+        CountOnlyHole: {
+            /** Stroke Count */
+            stroke_count: number;
+            /** Revision */
+            revision: number;
+        };
         /**
          * CourseDetails
          * @description What an Admin enters. Everything is compulsory, so that every Round there can count.
@@ -143,6 +213,62 @@ export interface components {
             /** Is Admin */
             is_admin: boolean;
         };
+        /** NumberedHole */
+        NumberedHole: {
+            /** Par */
+            par: number;
+            /** Stroke Index */
+            stroke_index: number;
+            /** Number */
+            number: number;
+        };
+        /**
+         * RoundChoices
+         * @description What a golfer chooses to start a Round.
+         */
+        RoundChoices: {
+            /**
+             * Course Id
+             * Format: uuid
+             */
+            course_id: string;
+            /**
+             * Tee Id
+             * Format: uuid
+             */
+            tee_id: string;
+            /**
+             * Holes Played
+             * @enum {string}
+             */
+            holes_played: "all" | "front_9" | "back_9";
+            /**
+             * Played On
+             * Format: date
+             */
+            played_on: string;
+        };
+        /** RoundSummary */
+        RoundSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Course Name */
+            course_name: string;
+            /**
+             * Played On
+             * Format: date
+             */
+            played_on: string;
+            /** Hole Count */
+            hole_count: number;
+            /** Holes Recorded */
+            holes_recorded: number;
+            /** Stroke Count */
+            stroke_count: number;
+        };
         /** SavedCourse */
         SavedCourse: {
             /**
@@ -158,6 +284,44 @@ export interface components {
             holes: components["schemas"]["HoleDetails"][];
             /** Tees */
             tees: components["schemas"]["SavedTee"][];
+        };
+        /** SavedHole */
+        SavedHole: {
+            /** Stroke Count */
+            stroke_count: number;
+            /** Revision */
+            revision: number;
+            /** Number */
+            number: number;
+        };
+        /** SavedRound */
+        SavedRound: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Course Name */
+            course_name: string;
+            /**
+             * Played On
+             * Format: date
+             */
+            played_on: string;
+            tee: components["schemas"]["SavedTee"];
+            /** Holes */
+            holes: components["schemas"]["NumberedHole"][];
+            scorecard: components["schemas"]["SavedScorecard"];
+        };
+        /** SavedScorecard */
+        SavedScorecard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Holes */
+            holes: components["schemas"]["SavedHole"][];
         };
         /** SavedTee */
         SavedTee: {
@@ -398,6 +562,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedCourse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rounds_rounds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundSummary"][];
+                };
+            };
+        };
+    };
+    start_round_rounds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundChoices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRound"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_round_rounds__round_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRound"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_hole_scorecards__scorecard_id__holes__number__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scorecard_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountOnlyHole"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedHole"];
                 };
             };
             /** @description Validation Error */

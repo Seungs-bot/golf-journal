@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ClubPicture, type ClubType } from './ClubPicture'
 import bunker from './photos/bunker.webp'
 import edge from './photos/edge.webp'
@@ -41,8 +41,8 @@ const keysOf = <T extends object>(object: T) =>
 /** The recording screen for one hole. It fills the phone and does not scroll. */
 export function EntryScreen({
   title,
-  ballOn,
-  onMoveBall,
+  detail,
+  onDetail,
   strokes,
   trail,
   trailAction,
@@ -50,17 +50,19 @@ export function EntryScreen({
   children,
 }: {
   title: string
-  ballOn: string
-  /** The user wants to correct where the ball is. */
-  onMoveBall: () => void
-  strokes: number
-  /** What has been recorded on this hole so far, newest last. */
-  trail: string
+  /** Shown on a button under the title, such as where the ball is. */
+  detail: string
+  /** The user tapped it, such as to correct where the ball is. */
+  onDetail: () => void
+  /** On this hole. Leave out while nothing is recorded. */
+  strokes?: number
+  /** What has been recorded on this hole so far, newest last. Leave out for a stroke count only. */
+  trail?: string
   /** A Button about the newest entry, such as the forward drop after OB. */
   trailAction?: ReactNode
   /** Two Buttons. */
   footer: ReactNode
-  /** One or two of the groups of keys below. */
+  /** One or two of the groups of keys below, and an ErrorAlert if needed. */
   children: ReactNode
 }) {
   const trailElement = useRef<HTMLParagraphElement>(null)
@@ -74,19 +76,21 @@ export function EntryScreen({
       <header className="hole-header">
         <div>
           <h1>{title}</h1>
-          <button type="button" className="ball-on" onClick={onMoveBall}>
-            Ball on: {ballOn}
+          <button type="button" className="hole-detail" onClick={onDetail}>
+            {detail}
           </button>
         </div>
         <p className="stroke-count">
-          <strong>{strokes}</strong> {strokes === 1 ? 'stroke' : 'strokes'}
+          <strong>{strokes ?? '–'}</strong> {strokes === 1 ? 'stroke' : 'strokes'}
         </p>
       </header>
       <main className="entry-body">
-        <div className="trail">
-          <p ref={trailElement}>{trail}</p>
-          {trailAction}
-        </div>
+        {trail !== undefined && (
+          <div className="trail">
+            <p ref={trailElement}>{trail}</p>
+            {trailAction}
+          </div>
+        )}
         {children}
       </main>
       <footer className="entry-footer">{footer}</footer>
@@ -182,16 +186,14 @@ export function PuttsKeys({
   return (
     <KeyGroup title="Putts" columns={4} height={1}>
       {([1, 2, 3, '4+'] as const).map((putts, i) => (
-        <button
-          type="button"
+        <NumberKey
           key={putts}
-          className="key key-putts"
           disabled={disabled}
           onClick={() => onSelect(putts)}
         >
           {putts}
           <Balls count={i + 1} />
-        </button>
+        </NumberKey>
       ))}
     </KeyGroup>
   )
@@ -205,15 +207,51 @@ export function ExactPuttsKeys({
   return (
     <KeyGroup title="Exactly how many putts?" columns={3} height={1}>
       {[4, 5, 6, 7, 8, 9, 10, 11, 12].map((putts) => (
-        <button
-          type="button"
-          key={putts}
-          className="key key-putts"
-          onClick={() => onSelect(putts)}
-        >
+        <NumberKey key={putts} onClick={() => onSelect(putts)}>
           {putts}
-        </button>
+        </NumberKey>
       ))}
+    </KeyGroup>
+  )
+}
+
+const MOST_COMMON_COUNTS = 11
+/** The API accepts no more than this. */
+const HIGHEST_COUNT = 30
+
+/** The number of strokes for a whole hole: 1 to 11 at once, and up to 30 after one more tap. */
+export function StrokeCountKeys({
+  selected,
+  disabled,
+  onSelect,
+}: {
+  /** What is recorded now. */
+  selected?: number
+  disabled: boolean
+  onSelect: (strokes: number) => void
+}) {
+  const [high, setHigh] = useState((selected ?? 0) > MOST_COMMON_COUNTS)
+  const first = high ? MOST_COMMON_COUNTS + 1 : 1
+  const last = high ? HIGHEST_COUNT : MOST_COMMON_COUNTS
+  return (
+    <KeyGroup title="How many strokes?" columns={high ? 5 : 4} height={1}>
+      {Array.from({ length: last - first + 1 }, (_, i) => first + i).map(
+        (strokes) => (
+          <NumberKey
+            key={strokes}
+            selected={selected === strokes}
+            disabled={disabled}
+            onClick={() => onSelect(strokes)}
+          >
+            {strokes}
+          </NumberKey>
+        ),
+      )}
+      <NumberKey disabled={disabled} onClick={() => setHigh(!high)}>
+        <small>
+          {high ? `1-${MOST_COMMON_COUNTS}` : `${MOST_COMMON_COUNTS + 1}+`}
+        </small>
+      </NumberKey>
     </KeyGroup>
   )
 }
@@ -245,6 +283,31 @@ function KeyGroup({
         {children}
       </div>
     </section>
+  )
+}
+
+function NumberKey({
+  selected,
+  disabled,
+  onClick,
+  children,
+}: {
+  /** Leave out for a key that acts at once instead of staying selected. */
+  selected?: boolean
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className="key key-number"
+      aria-pressed={selected}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   )
 }
 

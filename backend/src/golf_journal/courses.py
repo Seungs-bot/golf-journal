@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 
 from golf_journal.auth import CurrentAdmin, CurrentUser
 from golf_journal.database import DatabaseSession
-from golf_journal.models import Course, CourseHole, CourseVersion, Tee
+from golf_journal.models import Course, CourseHole, CourseVersion, Round, Scorecard, Tee
 
 router = APIRouter(tags=["courses"])
 
@@ -184,7 +184,7 @@ def list_courses(user: CurrentUser, session: DatabaseSession) -> list[CourseSumm
 
 @router.get("/courses/{course_id}")
 def get_course(course_id: uuid.UUID, user: CurrentUser, session: DatabaseSession) -> SavedCourse:
-    return SavedCourse.from_version(_current_version(session, course_id))
+    return SavedCourse.from_version(current_version(session, course_id))
 
 
 @router.post("/courses", status_code=201)
@@ -204,13 +204,15 @@ def edit_course(
 ) -> SavedCourse:
     # Two edits at once would mix their Tees and holes, so the second waits for the first.
     session.get(Course, course_id, with_for_update=True)
-    version = _current_version(session, course_id)
+    version = current_version(session, course_id)
+    _check_rounds_keep_what_they_need(session, version, details)
     _fill_in(version, details)
     session.commit()
     return SavedCourse.from_version(version)
 
 
-def _current_version(session: DatabaseSession, course_id: uuid.UUID) -> CourseVersion:
+def current_version(session: DatabaseSession, course_id: uuid.UUID) -> CourseVersion:
+    """The Course as it is now, or a 404."""
     version = session.scalar(
         select(CourseVersion)
         .where(CourseVersion.course_id == course_id)
@@ -220,6 +222,29 @@ def _current_version(session: DatabaseSession, course_id: uuid.UUID) -> CourseVe
     if version is None:
         raise HTTPException(404, "This Course does not exist.")
     return version
+
+
+def _check_rounds_keep_what_they_need(
+    session: DatabaseSession, version: CourseVersion, details: CourseDetails
+) -> None:
+    if len(details.holes) != version.hole_count and session.scalar(
+        select(Round.id).where(Round.course_version_id == version.id).limit(1)
+    ):
+        raise HTTPException(
+            409, "This Course has been played, so its number of holes cannot change."
+        )
+    kept = {tee.id for tee in details.tees}
+    removed = [tee.id for tee in version.tees if tee.id not in kept]
+    played = session.scalar(
+        select(Tee)
+        .where(Tee.id.in_(removed), Tee.id.in_(select(Scorecard.tee_id)))
+        .order_by(Tee.position)
+        .limit(1)
+    )
+    if played:
+        raise HTTPException(
+            409, f"The {played.name} Tee has been played, so it cannot be removed."
+        )
 
 
 def _fill_in(version: CourseVersion, details: CourseDetails) -> None:

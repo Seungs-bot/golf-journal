@@ -1,19 +1,17 @@
 import { useState } from 'react'
-import {
-  BrowserRouter,
-  Navigate,
-  Route,
-  Routes,
-  useNavigate,
-} from 'react-router'
-import { api, type Schemas } from './api/client'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { api } from './api/client'
 import { useLoaded } from './api/useLoaded'
-import { auth, signInWithGoogle, useSession } from './auth'
+import { signInWithGoogle, useSession } from './auth'
 import { Admins } from './screens/Admins'
 import { AddCourse, Course, EditCourse } from './screens/Course'
 import { Courses } from './screens/Courses'
+import { Home } from './screens/Home'
+import { Round } from './screens/Round'
+import { SignOut } from './screens/SignOut'
+import { ChooseCourse, StartRound } from './screens/StartRound'
 import { Button, ErrorAlert } from './ui/forms'
-import { Card, List, ListItem, Page, WelcomeScreen } from './ui/layout'
+import { Page, WelcomeScreen } from './ui/layout'
 import { LoadStatus } from './ui/LoadStatus'
 
 export default function App() {
@@ -64,6 +62,10 @@ function SignedIn() {
         <Route path="/" element={<Home me={me} />} />
         <Route path="/courses" element={<Courses isAdmin={me.is_admin} />} />
         <Route path="/courses/:id" element={<Course isAdmin={me.is_admin} />} />
+        <Route path="/rounds/new" element={<ChooseCourse />} />
+        <Route path="/rounds/new/:id" element={<StartRound />} />
+        {/* One route, so that moving between holes does not load the Round again. */}
+        <Route path="/rounds/:id/:hole?" element={<Round />} />
         {/* Only hides the screens. The API is what stops anyone else. */}
         {me.is_admin && (
           <>
@@ -75,27 +77,5 @@ function SignedIn() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
-  )
-}
-
-function Home({ me }: { me: Schemas['Me'] }) {
-  const navigate = useNavigate()
-  return (
-    <Page title="Golf Journal">
-      <List>
-        <ListItem title="Courses" onClick={() => navigate('/courses')} />
-        {me.is_admin && (
-          <ListItem title="Admins" onClick={() => navigate('/admins')} />
-        )}
-      </List>
-      <Card>Signed in as {me.name}</Card>
-      <SignOut />
-    </Page>
-  )
-}
-
-function SignOut() {
-  return (
-    <Button onClick={() => auth.signOut({ scope: 'local' })}>Sign out</Button>
   )
 }
