@@ -15,7 +15,7 @@ trap 'rm -rf "$work"' EXIT
 pg_dump "$DATABASE_URL" --format=custom --schema=public --file="$work/public.dump"
 # Supabase's record of who each Google account is. Without it, golfers who sign in to a restored
 # database would get a new id and not find their own data.
-pg_dump "$DATABASE_URL" --format=custom --data-only \
+pg_dump "$DATABASE_URL" --format=custom --data-only --strict-names \
   --table=auth.users --table=auth.identities --file="$work/auth.dump"
 
 tar -C "$work" -cf - public.dump auth.dump |

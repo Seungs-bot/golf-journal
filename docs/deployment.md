@@ -33,7 +33,8 @@ They hold the app's tables and the link between each golfer and their Google acc
 A backup can only be restored into an empty Supabase database. The script refuses a database that
 already has the app's tables, and changes nothing in it.
 
-1. Open a run, download **golf-journal-backup** and unzip it. Inside is `golf-journal.tar.gpg`.
+1. Open a run, download **golf-journal-backup** and extract it in your Downloads folder. Inside is
+   `golf-journal.tar.gpg`.
 2. Create a new Supabase project by following
    [step 1 of the README](../README.md#1-create-the-supabase-project). Copy its **Session pooler**
    connection string, with the password filled in.
@@ -44,11 +45,14 @@ already has the app's tables, and changes nothing in it.
    export PATH="/c/Program Files/PostgreSQL/18/bin:$HOME/.local/bin:$PATH"
    read -rsp 'Connection string of the NEW database: ' DATABASE_URL && export DATABASE_URL
    read -rsp 'Backup passphrase: ' BACKUP_PASSPHRASE && export BACKUP_PASSPHRASE
-   bash backup/restore.sh ~/Downloads/golf-journal.tar.gpg
+   bash backup/restore.sh ~/Downloads/golf-journal-backup/golf-journal.tar.gpg
    ```
 
-   It ends with `Restored.` If it fails, nothing was restored and it can be run again.
+   It ends with `Restored.` If it fails, no data was restored and you can run it again, unless the
+   message says otherwise.
 4. In the new project's Table Editor, check that the tables hold what you expect.
+5. Close the Git Bash window. Until then, commands in it use the new database instead of the one in
+   `backend/.env`.
 
 If this was only a practice run, delete the new project and stop here. To move the live app to it:
 
@@ -66,7 +70,8 @@ Golfers sign in with Google as before and find their own data.
 
 1. Create a repository at [github.com/new](https://github.com/new). Choose **Private** and add no
    files. Backups contain golfers' emails, and anyone can download the files of a public repository.
-   The backup job stops if the repository is ever made public.
+   The backup job stops if the repository is ever made public, but the files it already stored would
+   be exposed, so delete those runs first.
 2. In this folder, run these with your own address:
 
    ```
@@ -138,6 +143,10 @@ Golfers sign in with Google as before and find their own data.
 
 3. Open **Actions**, **Nightly backup**, **Run workflow**. It must finish green, with a
    **golf-journal-backup** file at the bottom of the run's page.
+
+4. Do one practice run of [Restore a backup](#restore-a-backup) with that file. This proves that the
+   passphrase on GitHub is the one you saved, and that a new Supabase project accepts the backup.
+   Supabase's free plan allows two active projects, so there is room for it.
 
 It then runs every night at about 02:17 Singapore time. GitHub emails you if it fails.
 
