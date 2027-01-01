@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import uvicorn
 from fastapi.testclient import TestClient
-from playwright.sync_api import Page, Request, expect, sync_playwright
+from playwright.sync_api import Page, Request, Route, expect, sync_playwright
 
 from alembic.config import Config
 from conftest import SupabaseAuth, add_course, free_port
@@ -127,7 +127,8 @@ def test_playing_a_round(
 
     def expect_hole(title: str, strokes: str, detail: str | None = None) -> None:
         expect(page.get_by_role("heading", level=1)).to_have_text(title)
-        expect(page.locator(".stroke-count strong")).to_have_text(strokes)
+        count = f"{strokes} {'stroke' if strokes == '1' else 'strokes'}"
+        expect(page.get_by_text(count, exact=True)).to_be_visible()
         if detail:
             expect(page.get_by_role("button", name=detail, exact=True)).to_be_visible()
 
@@ -187,23 +188,44 @@ def test_playing_a_round(
     tap("Driver › Rough", "3W", "Fairway")
     tap("SW", "Green", "+1 penalty", "Long over 8m", "4+", "5")
 
+    # Pat's other phone saves hole 6 first. Its version stays, even if more is tapped meanwhile.
     expect_hole("Hole 6, par 4", "–")
+    saves.wait()
+    headers = {"Authorization": sent_with["authorization"]}
+    (listed,) = client.get("/rounds", headers=headers).json()
+    round_url = f"/rounds/{listed['id']}"
+    scorecard_id = client.get(round_url, headers=headers).json()["scorecard"]["id"]
+    client.put(
+        f"/scorecards/{scorecard_id}/holes/6",
+        headers=headers,
+        json={"stroke_count": 5, "revision": 1},
+    )
+    on_their_way: list[Route] = []
+    page.route("**/holes/6", on_their_way.append)
+    tap("Driver", "Rough", "5i", "Bunker")
+    expect_hole("Hole 6, par 4", "2")
+    for route in on_their_way:
+        route.continue_()
+    page.unroute("**/holes/6")
+    expect(page.get_by_role("alert")).to_contain_text("Hole 6 was already changed elsewhere")
+    expect_hole("Hole 6, par 4", "5")
+    tap("OK")
+    expect(page.get_by_role("alert")).to_be_hidden()
+
     saves.wait()
     tap("Scorecard")
     for _ in range(2):  # as it was on the phone, then as it was saved
-        # 4, 9, 5, 7 and 9 strokes, against a par of 20
-        total = "34 strokes, 14 over par after 5 holes"
+        # 4, 9, 5, 7, 9 and 5 strokes, against a par of 24
+        total = "39 strokes, 15 over par after 6 holes"
         expect(page.get_by_role("heading", name=total)).to_be_visible()
         page.reload()
     tap("Back")
     expect(page.get_by_role("button", name=re.compile("Browser Links"))).to_contain_text(
-        "5 of 9 holes, 34 strokes"
+        "6 of 9 holes, 39 strokes"
     )
 
     # What the statistics will be worked out from.
-    headers = {"Authorization": sent_with["authorization"]}
-    (listed,) = client.get("/rounds", headers=headers).json()
-    holes = client.get(f"/rounds/{listed['id']}", headers=headers).json()["scorecard"]["holes"]
+    holes = client.get(round_url, headers=headers).json()["scorecard"]["holes"]
 
     def described(number: int) -> list[str]:
         return [

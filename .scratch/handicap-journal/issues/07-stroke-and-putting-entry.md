@@ -27,7 +27,7 @@
 - The browser test is `backend/tests/test_browser.py`. It sits with the backend tests to share their database and stand-in login.
 - Every entry is sent to the API as a whole hole while the golfer plays on, so a half-recorded hole survives closing the app. Only complete holes count towards the score.
 - If a save fails, the screen says so and offers "Save again". The next entry also sends whatever is missing. Until ticket 10, leaving the Round or closing the app first loses what was not saved.
-- If another phone changed the hole first, that version stays and is shown.
+- If another phone changed the hole first, that version stays and is shown, even while this phone is still sending. One gap is left for ticket 10: after a failed save and more changes here, this phone's version can still replace the other one.
 
 Choices made here, to confirm or change after trying it:
 

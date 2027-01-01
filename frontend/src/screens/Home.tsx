@@ -48,6 +48,6 @@ export function Home({ me }: { me: Schemas['Me'] }) {
 }
 
 const progress = (round: Schemas['RoundSummary']) =>
-  round.holes_recorded === 0
-    ? 'not started'
-    : `${round.holes_recorded} of ${round.hole_count} holes, ${round.stroke_count} strokes`
+  round.holes_completed === 0
+    ? 'no holes completed yet'
+    : `${round.holes_completed} of ${round.hole_count} holes, ${round.stroke_count} strokes`

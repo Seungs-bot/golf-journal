@@ -228,7 +228,7 @@ def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
         "course_name": "Example Park",
         "played_on": "2027-01-02",
         "hole_count": 9,
-        "holes_recorded": 1,
+        "holes_completed": 1,
         "stroke_count": 5,
     }
 

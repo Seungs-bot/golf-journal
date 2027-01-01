@@ -18,7 +18,7 @@ export function Round() {
 
 function OpenRound({ id, openNumber }: { id: string; openNumber?: string }) {
   const navigate = useNavigate()
-  const { loaded, holes, record, undo, unsaved } = useRound(id)
+  const { loaded, holes, record, undo, problems, resolve } = useRound(id)
   /** The hole whose completion led to the open one. */
   const [finished, setFinished] = useState<number>()
   const round = loaded.data
@@ -38,34 +38,47 @@ function OpenRound({ id, openNumber }: { id: string; openNumber?: string }) {
     setFinished(undefined)
     navigate(`/rounds/${id}/${number}`)
   }
-  const saveAgain = unsaved && (
-    <Button disabled={unsaved.saving} onClick={unsaved.saveAgain}>
-      {unsaved.saving ? 'Saving…' : 'Save again'}
-    </Button>
-  )
+  const alerts = problems.map((problem) => (
+    <ErrorAlert
+      key={problem.number}
+      action={
+        <Button disabled={problem.saving} onClick={() => resolve(problem)}>
+          {problem.saving
+            ? 'Saving…'
+            : problem.kind === 'failed'
+              ? 'Save again'
+              : 'OK'}
+        </Button>
+      }
+    >
+      {problem.message}
+    </ErrorAlert>
+  ))
   if (openNumber === undefined) {
     return (
       <Scorecard
         round={round}
         holes={holes}
-        saveAgain={saveAgain}
+        alerts={alerts}
         onOpenHole={openHole}
       />
     )
   }
   const index = holes.findIndex((hole) => String(hole.number) === openNumber)
   if (index === -1) return <Navigate to={`/rounds/${id}`} replace />
+  const next = holes.slice(index + 1).find((hole) => !hole.isComplete)
   return (
     <RecordHole
       key={openNumber}
       holes={holes}
       index={index}
       finished={holes.find((hole) => hole.number === finished)}
-      saveAgain={saveAgain}
+      next={next}
+      // There is room for one.
+      alert={alerts[0]}
       onRecord={record}
       onUndo={undo}
       onComplete={() => {
-        const next = holes.slice(index + 1).find((hole) => !hole.isComplete)
         if (!next) return openScorecard()
         openHole(next.number)
         setFinished(holes[index].number)
@@ -79,13 +92,13 @@ function OpenRound({ id, openNumber }: { id: string; openNumber?: string }) {
 function Scorecard({
   round,
   holes,
-  saveAgain,
+  alerts,
   onOpenHole,
 }: {
   round: Schemas['SavedRound']
   holes: Hole[]
-  /** A Button, if there are holes that could not be saved. */
-  saveAgain?: ReactNode
+  /** ErrorAlerts about holes that were not saved as recorded. */
+  alerts: ReactNode
   onOpenHole: (number: number) => void
 }) {
   const navigate = useNavigate()
@@ -97,34 +110,30 @@ function Scorecard({
       </p>
       {next && (
         <Button look="main" onClick={() => onOpenHole(next.number)}>
-          {next.strokes === undefined ? 'Record' : 'Continue'} hole {next.number}
+          {next.strokeCount === undefined ? 'Record' : 'Continue'} hole {next.number}
         </Button>
       )}
-      {holes.map(
-        ({ number, problem }) =>
-          problem && <ErrorAlert key={number}>{problem}</ErrorAlert>,
-      )}
-      {saveAgain}
+      {alerts}
       <Card title={longScore(holes)}>
         <Table columns={['Hole', 'Par', 'Strokes']}>
-          {holes.map(({ number, par, strokes, isComplete }) => (
+          {holes.map(({ number, par, strokeCount, isComplete }) => (
             <TableRow key={number} name={String(number)}>
               {par}
               <Button
                 aria-label={
-                  strokes === undefined
+                  strokeCount === undefined
                     ? `Record hole ${number}`
                     : isComplete
-                      ? `Change hole ${number}, ${strokes} recorded`
-                      : `Continue hole ${number}, ${strokes} so far`
+                      ? `Change hole ${number}, ${strokeCount} recorded`
+                      : `Continue hole ${number}, ${strokeCount} so far`
                 }
                 onClick={() => onOpenHole(number)}
               >
-                {strokes === undefined
+                {strokeCount === undefined
                   ? '–'
                   : isComplete
-                    ? strokes
-                    : `${strokes} so far`}
+                    ? strokeCount
+                    : `${strokeCount} so far`}
               </Button>
             </TableRow>
           ))}

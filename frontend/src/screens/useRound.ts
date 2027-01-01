@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { api, type Schemas } from '../api/client'
 import { useLoaded } from '../api/useLoaded'
 import {
@@ -16,11 +16,22 @@ export interface Hole {
   par: number
   record: HoleRecord
   /** So far. `undefined` if nothing is recorded. */
-  strokes?: number
+  strokeCount?: number
   isComplete: boolean
   canUndo: boolean
-  /** What is wrong with the last change to it. */
-  problem?: string
+}
+
+/** Something the user should know about a hole they recorded. */
+export interface SaveProblem {
+  number: number
+  message: string
+  /**
+   * `failed` stays until the hole is saved. `replaced` means another phone was first, and
+   * stays until the user has seen it.
+   */
+  kind: 'failed' | 'replaced'
+  /** Whether it is being sent again now. */
+  saving: boolean
 }
 
 /** A hole as it is on this phone. */
@@ -31,8 +42,7 @@ interface LocalHole {
   /** What was there before each change, newest last. */
   before: HoleRecord[]
   saving: boolean
-  /** `failed` stays until the hole is saved. `replaced` means another phone was first. */
-  problem?: 'failed' | 'replaced'
+  problem?: SaveProblem['kind']
 }
 
 /** How long to wait for an answer. Signal on a course can be too weak to fail outright. */
@@ -48,85 +58,103 @@ export function useRound(id: string) {
   const round = loaded.data
   /** Holes changed since the Round was loaded, by number. */
   const [changed, setChanged] = useState<Record<number, LocalHole>>({})
+  /** The same, for a save to see what was tapped while it waited. */
+  const latest = useRef(changed)
+
+  const update = (number: number, hole: LocalHole) => {
+    latest.current = { ...latest.current, [number]: hole }
+    setChanged(latest.current)
+  }
 
   const localHole = (number: number): LocalHole =>
     changed[number] ??
     fromSaved(round?.scorecard.holes.find((hole) => hole.number === number))
 
   const holes: Hole[] = (round?.holes ?? []).map(({ number, par }) => {
-    const { record, before, problem } = localHole(number)
+    const { record, before } = localHole(number)
     return {
       number,
       par,
       record,
-      strokes: isEmpty(record) ? undefined : strokeCount(record),
+      strokeCount: isEmpty(record) ? undefined : strokeCount(record),
       isComplete: isComplete(record),
       canUndo: before.length > 0 || !isEmpty(record),
-      problem: problem && PROBLEMS[problem](number),
     }
   })
 
-  const save = async (number: number, hole: LocalHole) => {
-    /** The user may have changed the hole again meanwhile, and that change reports for itself. */
-    const settle = (settled: LocalHole) =>
-      setChanged((changed) =>
-        changed[number].revision === hole.revision
-          ? { ...changed, [number]: settled }
-          : changed,
-      )
-    setChanged((changed) => ({ ...changed, [number]: { ...hole, saving: true } }))
+  /** Returns what the API then has, or `undefined` if that is not known. */
+  const send = async (number: number, { record, revision }: LocalHole) => {
     try {
       const { data } = await api.PUT(
         '/scorecards/{scorecard_id}/holes/{number}',
         {
           params: { path: { scorecard_id: round!.scorecard.id, number } },
           body: {
-            revision: hole.revision,
-            stroke_count: hole.record.countOnly,
-            strokes: hole.record.strokes,
-            putting: hole.record.putting,
+            revision,
+            stroke_count: record.countOnly,
+            strokes: record.strokes,
+            putting: record.putting,
           },
           signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
         },
       )
-      if (data) {
-        const saved = fromSaved(data)
-        const isOurs =
-          saved.revision === hole.revision && isSame(saved.record, hole.record)
-        settle(
-          isOurs
-            ? { ...hole, saving: false, problem: undefined }
-            : { ...saved, problem: 'replaced' },
-        )
-        return
-      }
+      return data && fromSaved(data)
     } catch {
-      // Reported below, like any other failure.
+      return undefined
     }
-    settle({ ...hole, saving: false, problem: 'failed' })
   }
 
-  const failed = Object.entries(changed).filter(
-    ([, hole]) => hole.problem === 'failed',
-  )
-  /** Sends again what could not be saved, except a hole that is being sent anyway. */
-  const saveFailed = (except?: number) => {
-    for (const [number, hole] of failed) {
-      if (!hole.saving && Number(number) !== except) save(Number(number), hole)
+  /**
+   * Saves a hole, and then again if it changed meanwhile. Only one copy is on its way at a
+   * time: a newer one would overwrite another phone's version before we heard about that.
+   */
+  const save = async (number: number) => {
+    if (latest.current[number].saving) return
+    for (;;) {
+      const sent = { ...latest.current[number], saving: true }
+      update(number, sent)
+      const saved = await send(number, sent)
+      const now = latest.current[number]
+      if (!saved) {
+        return update(number, { ...now, saving: false, problem: 'failed' })
+      }
+      if (saved.revision !== sent.revision || !isSame(saved.record, sent.record)) {
+        return update(number, { ...saved, problem: 'replaced' })
+      }
+      if (now.revision === sent.revision) {
+        const problem = now.problem === 'failed' ? undefined : now.problem
+        return update(number, { ...now, saving: false, problem })
+      }
+    }
+  }
+
+  const problems: SaveProblem[] = Object.entries(changed)
+    .flatMap(([key, { problem, saving }]) => {
+      const number = Number(key)
+      if (!problem) return []
+      return { number, message: MESSAGES[problem](number), kind: problem, saving }
+    })
+    // Those that can still be lost come first.
+    .sort((a, b) => a.kind.localeCompare(b.kind))
+
+  const saveFailed = () => {
+    for (const { number, kind } of problems) {
+      if (kind === 'failed') save(number)
     }
   }
 
   const change = (number: number, record: HoleRecord, before: HoleRecord[]) => {
-    const { revision, problem } = localHole(number)
-    save(number, {
+    const { revision, saving, problem } = localHole(number)
+    update(number, {
       record,
       // A change that seemed to fail may still arrive, so its revision is never used again.
       revision: revision + 1,
       before,
-      saving: true,
-      problem: problem === 'failed' ? problem : undefined,
+      saving,
+      problem,
     })
-    saveFailed(number)
+    save(number)
+    saveFailed()
   }
 
   return {
@@ -141,21 +169,20 @@ export function useRound(id: string) {
       const { before, record } = localHole(number)
       change(number, before.at(-1) ?? withoutLastEntry(record), before.slice(0, -1))
     },
-    /** Set while there are holes that could not be saved. */
-    unsaved:
-      failed.length > 0
-        ? {
-            saving: failed.every(([, hole]) => hole.saving),
-            saveAgain: () => saveFailed(),
-          }
-        : undefined,
+    /** The most urgent first. */
+    problems,
+    /** Sends the hole again if it failed, or else stops mentioning it. */
+    resolve: ({ number, kind }: SaveProblem) => {
+      if (kind === 'failed') save(number)
+      else update(number, { ...latest.current[number], problem: undefined })
+    },
   }
 }
 
-const PROBLEMS = {
+const MESSAGES = {
   failed: (number: number) => `Hole ${number} is not saved. Check your signal.`,
   replaced: (number: number) =>
-    `Hole ${number} was already changed elsewhere, and now shows that. Correct it if it is wrong.`,
+    `Hole ${number} was already changed elsewhere, and now shows that.`,
 }
 
 function fromSaved(hole: Schemas['SavedHole'] | undefined): LocalHole {

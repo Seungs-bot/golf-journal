@@ -114,15 +114,10 @@ export function StrokeEntry({
   onClick: () => void
 }) {
   return (
-    <button
-      type="button"
-      className="trail-entry"
-      aria-pressed={selected}
-      onClick={onClick}
-    >
+    <TrailEntry selected={selected} onClick={onClick}>
       {club} › {RESULTS[result].name}
       {penalties > 0 && ` +${penalties}`}
-    </button>
+    </TrailEntry>
   )
 }
 
@@ -139,14 +134,9 @@ export function PuttingEntry({
   onClick: () => void
 }) {
   return (
-    <button
-      type="button"
-      className="trail-entry"
-      aria-pressed={selected}
-      onClick={onClick}
-    >
+    <TrailEntry selected={selected} onClick={onClick}>
       {DISTANCES[distance].name}, {putts} {putts === 1 ? 'putt' : 'putts'}
-    </button>
+    </TrailEntry>
   )
 }
 
@@ -371,6 +361,27 @@ function KeyGroup({
         {children}
       </div>
     </section>
+  )
+}
+
+function TrailEntry({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className="trail-entry"
+      aria-pressed={selected}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   )
 }
 

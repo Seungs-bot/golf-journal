@@ -73,7 +73,7 @@ def test_holes_arriving_twice_or_out_of_order_do_no_harm(
 
     def listed() -> tuple[int, int]:
         (round_,) = client.get("/rounds", headers=player).json()
-        return round_["holes_recorded"], round_["stroke_count"]
+        return round_["holes_completed"], round_["stroke_count"]
 
     assert listed() == (2, 9), "a hole still being played is not in the total"
 

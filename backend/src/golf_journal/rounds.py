@@ -178,9 +178,9 @@ class RoundSummary(BaseModel):
     course_name: str
     played_on: date
     hole_count: int
-    holes_recorded: int
-    """Only complete ones, as in the stroke count."""
+    holes_completed: int
     stroke_count: int
+    """Of the completed holes."""
 
 
 @router.post("/rounds", status_code=201)
@@ -232,10 +232,10 @@ def list_rounds(user: CurrentUser, session: DatabaseSession) -> list[RoundSummar
             course_name=version.name,
             played_on=round_.played_on,
             hole_count=version.hole_count if round_.holes_played == "all" else 9,
-            holes_recorded=holes_recorded,
+            holes_completed=holes_completed,
             stroke_count=stroke_count,
         )
-        for round_, version, holes_recorded, stroke_count in rows
+        for round_, version, holes_completed, stroke_count in rows
     ]
 
 

@@ -282,8 +282,8 @@ export interface components {
             played_on: string;
             /** Hole Count */
             hole_count: number;
-            /** Holes Recorded */
-            holes_recorded: number;
+            /** Holes Completed */
+            holes_completed: number;
             /** Stroke Count */
             stroke_count: number;
         };

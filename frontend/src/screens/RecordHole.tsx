@@ -12,7 +12,7 @@ import {
   StrokeEntry,
   StrokeResultKeys,
 } from '../ui/entry'
-import { Button, ErrorAlert } from '../ui/forms'
+import { Button } from '../ui/forms'
 import { Card } from '../ui/layout'
 import {
   STARTING_POSITIONS,
@@ -42,16 +42,29 @@ type Panel =
   | { kind: 'count' }
   | { kind: 'correct stroke'; index: number }
   | { kind: 'correct putting' }
-  /** Where a Stroke starts, which can be the one still to come. */
-  | { kind: 'start'; index: number }
+  | {
+      /** Where a Stroke starts, which can be the one still to come. */
+      kind: 'start'
+      index: number
+      /** It is part of a correction, so undoing takes that back too. */
+      completesCorrection?: boolean
+    }
 const NEXT: Panel = { kind: 'next' }
+
+/** What every panel needs to draw the screen. */
+interface ScreenProps {
+  title: string
+  strokes?: number
+  onBack: () => void
+}
 
 /** Records one hole: each Stroke, then the putts, or only how many strokes there were. */
 export function RecordHole({
   holes,
   index,
+  next,
   finished,
-  saveAgain,
+  alert,
   onRecord,
   onUndo,
   onComplete,
@@ -60,10 +73,12 @@ export function RecordHole({
 }: {
   holes: Hole[]
   index: number
+  /** The hole to record after this one. */
+  next?: Hole
   /** The hole that was completed just before this one opened. */
   finished?: Hole
-  /** A Button, if there are holes that could not be saved. */
-  saveAgain?: ReactNode
+  /** An ErrorAlert about a hole that was not saved as recorded. */
+  alert?: ReactNode
   onRecord: (number: number, record: HoleRecord) => void
   onUndo: (number: number) => void
   /** Moves on to the next hole. */
@@ -72,7 +87,7 @@ export function RecordHole({
   onOpenScorecard: () => void
 }) {
   const hole = holes[index]
-  const { number, par, record } = hole
+  const { number, record } = hole
   const { strokes, putting, countOnly } = record
   const [panel, setPanel] = useState<Panel>(
     countOnly === undefined ? NEXT : { kind: 'count' },
@@ -87,12 +102,13 @@ export function RecordHole({
   const isPlayed = isComplete(record) && countOnly === undefined
   const isHalfMade =
     panel.kind !== 'next' || Boolean(club || distance || exactPutts)
-  const clear = () => {
-    setPanel(NEXT)
+  const open = (panel: Panel) => {
+    setPanel(panel)
     setClub(undefined)
     setDistance(undefined)
     setExactPutts(false)
   }
+  const clear = () => open(NEXT)
 
   /** Saves a change to the Strokes or putts. The next hole opens if that completes this one. */
   const save = (changed: HoleRecord) => {
@@ -102,7 +118,93 @@ export function RecordHole({
     if (isComplete(changed) && !isPlayed) onComplete()
   }
 
+  const screen: ScreenProps = {
+    title: `Hole ${number}, par ${hole.par}`,
+    strokes: hole.strokeCount,
+    onBack: onOpenScorecard,
+  }
+
+  if (panel.kind === 'count') {
+    return (
+      <CountHole
+        screen={screen}
+        alert={alert}
+        holes={holes}
+        index={index}
+        onCount={(count) => {
+          onRecord(number, { countOnly: count, strokes: [] })
+          onComplete()
+        }}
+        onRecordStrokes={clear}
+        onOpenHole={onOpenHole}
+      />
+    )
+  }
+
+  const trail = (
+    <>
+      {strokes.map((stroke, i) => {
+        const selected = panel.kind === 'correct stroke' && panel.index === i
+        return (
+          <StrokeEntry
+            key={i}
+            club={stroke.club}
+            result={stroke.result}
+            penalties={stroke.penalty_strokes}
+            selected={selected}
+            onClick={() =>
+              open(selected ? NEXT : { kind: 'correct stroke', index: i })
+            }
+          />
+        )
+      })}
+      {putting && (
+        <PuttingEntry
+          distance={putting.first_putt_distance}
+          putts={putting.putts}
+          selected={panel.kind === 'correct putting'}
+          onClick={() =>
+            open(
+              panel.kind === 'correct putting'
+                ? NEXT
+                : { kind: 'correct putting' },
+            )
+          }
+        />
+      )}
+    </>
+  )
+
+  // Another phone's version can arrive meanwhile and not have that Stroke.
+  if (panel.kind === 'correct stroke' && strokes[panel.index]) {
+    return (
+      <CorrectStroke
+        screen={screen}
+        alert={alert}
+        trail={trail}
+        record={record}
+        index={panel.index}
+        onAdjust={(changed) => onRecord(number, changed)}
+        onSave={save}
+        onSaveAndAskDrop={(changed) => {
+          save(changed)
+          open({
+            kind: 'start',
+            index: panel.index + 1,
+            completesCorrection: true,
+          })
+        }}
+        onChooseStart={() => open({ kind: 'start', index: panel.index })}
+        onDone={clear}
+      />
+    )
+  }
+
   const undo = () => {
+    if (panel.kind === 'start' && panel.completesCorrection) {
+      clear()
+      return onUndo(number)
+    }
     if (isHalfMade) return clear()
     if (place) return setPlace(undefined)
     if (hole.canUndo) return onUndo(number)
@@ -112,63 +214,23 @@ export function RecordHole({
     }
   }
 
-  const correctedIndex = panel.kind === 'correct stroke' ? panel.index : -1
-  const corrected: Stroke | undefined = strokes[correctedIndex]
-
-  const correctResult = (result: StrokeResult) => {
-    if (result === corrected.result) return clear()
-    save(changeResult(record, correctedIndex, result))
-    if (result === 'hazard' && correctedIndex < strokes.length - 1) {
-      setPanel({ kind: 'start', index: correctedIndex + 1 })
-    }
-  }
-
   const keys = () => {
-    if (panel.kind === 'count') {
-      return (
-        <StrokeCountKeys
-          selected={countOnly}
-          onSelect={(count) => {
-            onRecord(number, { countOnly: count, strokes: [] })
-            onComplete()
-          }}
-        />
-      )
-    }
-    if (corrected) {
-      return (
-        <>
-          <ClubKeys
-            clubs={CLUBS}
-            selected={corrected.club}
-            onSelect={(club) =>
-              onRecord(number, changeClub(record, correctedIndex, club))
-            }
-          />
-          <StrokeResultKeys
-            selected={corrected.result}
-            hasNext={correctedIndex < strokes.length - 1}
-            onSelect={correctResult}
-          />
-        </>
-      )
-    }
     if (panel.kind === 'start' || (ball === undefined && !isPlayed)) {
-      const started = panel.kind === 'start' ? panel.index : strokes.length
-      const previous = strokes[started - 1]
+      const startIndex = panel.kind === 'start' ? panel.index : strokes.length
+      const previous: Stroke | undefined = strokes[startIndex - 1]
       return (
         <StartingPositionKeys
           title={
             previous?.result === 'hazard'
               ? 'Hazard, +1. Where was the ball dropped?'
-              : started === strokes.length
+              : startIndex === strokes.length
                 ? 'Where is the ball now?'
-                : `Where was Stroke ${started + 1} played from?`
+                : `Where was Stroke ${startIndex + 1} played from?`
           }
           hasTee={previous?.starting_position === 'tee'}
           onSelect={(position) => {
-            if (started < strokes.length) {
-              return save(changeStart(record, started, position))
+            if (startIndex < strokes.length) {
+              return save(changeStart(record, startIndex, position))
             }
             setPlace(position)
             setPanel(NEXT)
@@ -196,7 +258,6 @@ export function RecordHole({
       )
     }
     if (isPlayed) {
-      const next = holes.slice(index + 1).find((hole) => !hole.isComplete)
       return (
         <Card title={`Hole ${number} is complete`}>
           <p>To correct an entry, tap it above.</p>
@@ -225,105 +286,108 @@ export function RecordHole({
 
   /** The button under the title, and what it does if it can be tapped. */
   const detail = (): [string, (() => void)?] => {
-    if (panel.kind === 'count') {
-      return [`Scorecard${shortScore(holes)}`, onOpenScorecard]
-    }
-    if (corrected) {
-      return [
-        `From: ${STARTING_POSITIONS[corrected.starting_position].name}`,
-        // The first Stroke is always from the tee.
-        correctedIndex > 0
-          ? () => setPanel({ kind: 'start', index: correctedIndex })
-          : undefined,
-      ]
-    }
     if (isPlayed) return ['Ball in the hole']
     if (ball === undefined || panel.kind === 'start') return ['Ball on: ?']
     if (ball === 'green') return ['Ball on: Green']
     return [
       `Ball on: ${STARTING_POSITIONS[ball].name}`,
       strokes.length > 0
-        ? () => setPanel({ kind: 'start', index: strokes.length })
+        ? () => open({ kind: 'start', index: strokes.length })
         : undefined,
     ]
   }
 
-  const trail = () => {
-    if (strokes.length > 0) {
-      if (panel.kind === 'count') {
-        return 'This will replace the Strokes here.'
-      }
-      return (
-        <>
-          {strokes.map((stroke, i) => (
-            <StrokeEntry
-              key={i}
-              club={stroke.club}
-              result={stroke.result}
-              penalties={stroke.penalty_strokes}
-              selected={i === correctedIndex}
-              onClick={() => {
-                clear()
-                if (i !== correctedIndex) {
-                  setPanel({ kind: 'correct stroke', index: i })
-                }
-              }}
-            />
-          ))}
-          {putting && (
-            <PuttingEntry
-              distance={putting.first_putt_distance}
-              putts={putting.putts}
-              selected={panel.kind === 'correct putting'}
-              onClick={() => {
-                clear()
-                if (panel.kind !== 'correct putting') {
-                  setPanel({ kind: 'correct putting' })
-                }
-              }}
-            />
-          )}
-        </>
-      )
-    }
-    if (panel.kind === 'count') return undefined
+  /** What the trail says while there are no Strokes. */
+  const note = () => {
     if (countOnly !== undefined) return 'Only the number of strokes is recorded.'
     const total = shortScore(holes)
-    if (finished) return `Hole ${finished.number}: ${finished.strokes}. Total${total}`
+    if (finished) {
+      return `Hole ${finished.number}: ${finished.strokeCount}. Total${total}`
+    }
     return total ? `Total${total}` : 'No Strokes yet'
   }
 
-  const trailAction = () => {
-    if (corrected && extraPenalty(corrected) > 0) {
-      return (
-        <Button
-          onClick={() =>
-            onRecord(number, addPenalty(record, correctedIndex, -1))
-          }
-        >
-          −1 penalty
-        </Button>
-      )
-    }
-    const lastIndex = strokes.length - 1
-    const target = corrected ? correctedIndex : lastIndex
-    const isOffered = corrected || panel.kind === 'next'
-    if (!isOffered || strokes[target]?.result !== 'ob') return undefined
-    const isForward = strokes[target].forward_drop
-    return (
-      <Button
-        onClick={() => save(changeResult(record, target, 'ob', !isForward))}
-      >
-        {isForward ? 'Replay: +1' : 'Forward drop: +2'}
-      </Button>
-    )
-  }
+  const undoesHere = isHalfMade || Boolean(place) || hole.canUndo
+  // Until this hole has a Stroke, a penalty belongs to the one just completed.
+  const penalised = strokes.length > 0 || !finished ? hole : finished
+  const lastPenalised = penalised.record.strokes.length - 1
+  const [detailText, onDetail] = detail()
+  return (
+    <EntryScreen
+      {...screen}
+      detail={detailText}
+      onDetail={onDetail}
+      trail={strokes.length > 0 ? trail : note()}
+      trailAction={
+        panel.kind === 'next' && (
+          <DropButton record={record} index={strokes.length - 1} onSave={save} />
+        )
+      }
+      footer={
+        <>
+          <Button
+            look="quiet"
+            disabled={!undoesHere && !finished?.canUndo}
+            onClick={undo}
+          >
+            {undoesHere || !finished ? 'Undo' : `Undo, hole ${finished.number}`}
+          </Button>
+          <Button
+            look="quiet"
+            disabled={lastPenalised < 0}
+            onClick={() =>
+              onRecord(
+                penalised.number,
+                addPenalty(penalised.record, lastPenalised, 1),
+              )
+            }
+          >
+            {penalised === hole
+              ? '+1 penalty'
+              : `+1 penalty, hole ${penalised.number}`}
+          </Button>
+          <Button look="quiet" onClick={() => open({ kind: 'count' })}>
+            Count only
+          </Button>
+        </>
+      }
+    >
+      {alert}
+      {keys()}
+    </EntryScreen>
+  )
+}
 
-  const footer = () => {
-    if (panel.kind === 'count') {
-      const previous = holes[index - 1]
-      const following = holes[index + 1]
-      return (
+/** Records only how many strokes a hole took. */
+function CountHole({
+  screen,
+  alert,
+  holes,
+  index,
+  onCount,
+  onRecordStrokes,
+  onOpenHole,
+}: {
+  screen: ScreenProps
+  alert?: ReactNode
+  holes: Hole[]
+  index: number
+  onCount: (strokes: number) => void
+  onRecordStrokes: () => void
+  onOpenHole: (number: number) => void
+}) {
+  const { countOnly, strokes } = holes[index].record
+  const previous = holes[index - 1]
+  const following = holes[index + 1]
+  return (
+    <EntryScreen
+      {...screen}
+      detail={`Scorecard${shortScore(holes)}`}
+      onDetail={screen.onBack}
+      trail={
+        strokes.length > 0 ? 'This will replace the Strokes here.' : undefined
+      }
+      footer={
         <>
           <Button
             look="quiet"
@@ -332,7 +396,7 @@ export function RecordHole({
           >
             {previous ? `‹ Hole ${previous.number}` : 'First hole'}
           </Button>
-          <Button look="quiet" onClick={clear}>
+          <Button look="quiet" onClick={onRecordStrokes}>
             Record Strokes
           </Button>
           <Button
@@ -343,87 +407,119 @@ export function RecordHole({
             {following ? `Hole ${following.number} ›` : 'Last hole'}
           </Button>
         </>
-      )
-    }
-    if (corrected) {
-      return (
+      }
+    >
+      {alert}
+      <StrokeCountKeys selected={countOnly} onSelect={onCount} />
+    </EntryScreen>
+  )
+}
+
+/** Corrects one Stroke that is already recorded. */
+function CorrectStroke({
+  screen,
+  alert,
+  trail,
+  record,
+  index,
+  onAdjust,
+  onSave,
+  onSaveAndAskDrop,
+  onChooseStart,
+  onDone,
+}: {
+  screen: ScreenProps
+  alert?: ReactNode
+  trail: ReactNode
+  record: HoleRecord
+  index: number
+  /** Saves a change and stays here. */
+  onAdjust: (changed: HoleRecord) => void
+  /** Saves a change and closes the correction. */
+  onSave: (changed: HoleRecord) => void
+  /** Saves a change to a hazard, which leaves open where the next Stroke started. */
+  onSaveAndAskDrop: (changed: HoleRecord) => void
+  onChooseStart: () => void
+  onDone: () => void
+}) {
+  const stroke = record.strokes[index]
+  const hasNext = index < record.strokes.length - 1
+  const correctResult = (result: StrokeResult) => {
+    if (result === stroke.result) return onDone()
+    const changed = changeResult(record, index, result)
+    if (result === 'hazard' && hasNext) onSaveAndAskDrop(changed)
+    else onSave(changed)
+  }
+  return (
+    <EntryScreen
+      {...screen}
+      detail={`From: ${STARTING_POSITIONS[stroke.starting_position].name}`}
+      // The first Stroke is always from the tee.
+      onDetail={index > 0 ? onChooseStart : undefined}
+      trail={trail}
+      trailAction={
+        extraPenalty(stroke) > 0 ? (
+          <Button onClick={() => onAdjust(addPenalty(record, index, -1))}>
+            −1 penalty
+          </Button>
+        ) : (
+          <DropButton record={record} index={index} onSave={onSave} />
+        )
+      }
+      footer={
         <>
-          <Button look="quiet" onClick={clear}>
+          <Button look="quiet" onClick={onDone}>
             Done
           </Button>
           <Button
             look="quiet"
-            onClick={() =>
-              onRecord(number, addPenalty(record, correctedIndex, 1))
-            }
+            onClick={() => onAdjust(addPenalty(record, index, 1))}
           >
             +1 penalty
           </Button>
           <Button
             look="quiet"
-            onClick={() => save(removeStroke(record, correctedIndex))}
+            onClick={() => onSave(removeStroke(record, index))}
           >
             Remove Stroke
           </Button>
         </>
-      )
-    }
-    const undoesHere = isHalfMade || Boolean(place) || hole.canUndo
-    // Until this hole has a Stroke, a penalty belongs to the one just completed.
-    const penalised = strokes.length > 0 || !finished ? hole : finished
-    const penalisedStrokes = penalised.record.strokes
-    return (
-      <>
-        <Button
-          look="quiet"
-          disabled={!undoesHere && !finished?.canUndo}
-          onClick={undo}
-        >
-          {undoesHere || !finished ? 'Undo' : `Undo, hole ${finished.number}`}
-        </Button>
-        <Button
-          look="quiet"
-          disabled={penalisedStrokes.length === 0}
-          onClick={() =>
-            onRecord(
-              penalised.number,
-              addPenalty(penalised.record, penalisedStrokes.length - 1, 1),
-            )
-          }
-        >
-          {penalised === hole
-            ? '+1 penalty'
-            : `+1 penalty, hole ${penalised.number}`}
-        </Button>
-        <Button
-          look="quiet"
-          onClick={() => {
-            clear()
-            setPanel({ kind: 'count' })
-          }}
-        >
-          Count only
-        </Button>
-      </>
-    )
-  }
-
-  const problem =
-    hole.problem ?? holes.find((other) => other.problem)?.problem
-  const [detailText, onDetail] = detail()
-  return (
-    <EntryScreen
-      title={`Hole ${number}, par ${par}`}
-      detail={detailText}
-      onDetail={onDetail}
-      onBack={onOpenScorecard}
-      strokes={hole.strokes}
-      trail={trail()}
-      trailAction={trailAction()}
-      footer={footer()}
+      }
     >
-      {problem && <ErrorAlert action={saveAgain}>{problem}</ErrorAlert>}
-      {keys()}
+      {alert}
+      <ClubKeys
+        clubs={CLUBS}
+        selected={stroke.club}
+        onSelect={(club) => onAdjust(changeClub(record, index, club))}
+      />
+      <StrokeResultKeys
+        selected={stroke.result}
+        hasNext={hasNext}
+        onSelect={correctResult}
+      />
     </EntryScreen>
+  )
+}
+
+/** After OB, switches between replaying and the forward drop. Otherwise nothing. */
+function DropButton({
+  record,
+  index,
+  onSave,
+}: {
+  record: HoleRecord
+  index: number
+  onSave: (changed: HoleRecord) => void
+}) {
+  const stroke: Stroke | undefined = record.strokes[index]
+  if (stroke?.result !== 'ob') return null
+  return (
+    <Button
+      onClick={() =>
+        onSave(changeResult(record, index, 'ob', !stroke.forward_drop))
+      }
+    >
+      {stroke.forward_drop ? 'Replay: +1' : 'Forward drop: +2'}
+    </Button>
   )
 }
