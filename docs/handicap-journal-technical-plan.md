@@ -33,8 +33,8 @@ Target cost: $0 a month, with a ceiling of SGD 10-20.
 | `course_edits` | Who changed what, when, and the old values |
 | `rounds` | Course version, date, holes to be played (18, front 9 or back 9), creator, join link |
 | `scorecards` | Round, user or Guest name, who added them, Tee, Club Set for this Round, Recorder, takeover number, claim link, finished time |
-| `scorecard_holes` | Stroke count, First Putt Distance, number of putts, revision number |
-| `strokes` | Order, club, starting position, Stroke Result, Penalty Strokes |
+| `scorecard_holes` | Stroke count, whether the hole is complete, First Putt Distance, number of putts, revision number |
+| `strokes` | Order, club, starting position, Stroke Result, Penalty Strokes, whether the forward drop was taken |
 | `hole_conflicts` | Late offline holes that differ from the current version, until the Player has seen them |
 
 - A Course Change creates a version. A Course Correction edits the existing version and writes to `course_edits`.

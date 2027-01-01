@@ -1,24 +1,28 @@
 import { useEffect, useState } from 'react'
+import { CLUBS } from '../clubs'
 import {
   ClubKeys,
   EntryScreen,
   ExactPuttsKeys,
   FirstPuttDistanceKeys,
+  PuttingEntry,
   PuttsKeys,
+  StartingPositionKeys,
   StrokeCountKeys,
+  StrokeEntry,
   StrokeResultKeys,
-  type Club,
-  type FirstPuttDistance,
 } from '../ui/entry'
 import { Button, ErrorAlert, Field, SelectField } from '../ui/forms'
 import { Card, List, ListItem, Page, Table, TableRow, WelcomeScreen } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
 import fairway from '../ui/photos/fairway.webp'
 import hazard from '../ui/photos/hazard.webp'
+import type { FirstPuttDistance } from '../ui/places'
 
 /** Sample screens showing the shared components. Development only, and they record nothing. */
 const SCREENS = {
   '#stroke': StrokeSample,
+  '#start': StartSample,
   '#putting': PuttingSample,
   '#count': CountSample,
   '#list': ListSample,
@@ -48,6 +52,7 @@ function Index() {
     <Page title="Sample screens">
       <List>
         <ListItem title="Stroke entry" onClick={open('#stroke')} />
+        <ListItem title="Starting position" onClick={open('#start')} />
         <ListItem title="Putting entry" onClick={open('#putting')} />
         <ListItem title="Stroke count entry" onClick={open('#count')} />
         <ListItem title="List" onClick={open('#list')} />
@@ -60,48 +65,87 @@ function Index() {
   )
 }
 
-const CLUBS: Club[] = [
-  { name: 'Driver', type: 'driver' },
-  { name: '3W', type: 'wood' },
-  { name: '5W', type: 'wood' },
-  { name: '4H', type: 'hybrid' },
-  { name: '5i', type: 'iron' },
-  { name: '6i', type: 'iron' },
-  { name: '7i', type: 'iron' },
-  { name: '8i', type: 'iron' },
-  { name: '9i', type: 'iron' },
-  { name: 'PW', type: 'wedge' },
-  { name: 'GW', type: 'wedge' },
-  { name: 'SW', type: 'wedge' },
-  { name: 'LW', type: 'wedge' },
-  { name: 'Putter', type: 'putter' },
-]
-
 const nothing = () => {}
 
 const footer = (
   <>
     <Button look="quiet">Undo</Button>
-    <Button look="quiet">+1 penalty</Button>
+    <Button look="quiet">+1 penalty, hole 13</Button>
+    <Button look="quiet">Count only</Button>
   </>
 )
 
 function StrokeSample() {
   const [club, setClub] = useState<string>()
+  const [corrected, setCorrected] = useState(false)
   return (
     <EntryScreen
-      title="Hole 4, par 4"
-      detail="Ball on: Rough"
-      onDetail={nothing}
+      title="Hole 14, par 4"
+      detail="Ball on: Edge of green"
+      onDetail={open('#start')}
+      onBack={open('')}
       strokes={4}
-      trail="Driver › Rough · 5i › Rough · 7i › OB / lost +1"
+      trail={
+        <>
+          <StrokeEntry
+            club="Driver"
+            result="rough"
+            penalties={0}
+            selected={corrected}
+            onClick={() => setCorrected(!corrected)}
+          />
+          <StrokeEntry
+            club="5i"
+            result="ob"
+            penalties={1}
+            selected={false}
+            onClick={nothing}
+          />
+        </>
+      }
       trailAction={<Button>Forward drop: +2</Button>}
       footer={footer}
     >
-      <ClubKeys clubs={CLUBS} selected={club} onSelect={setClub} />
+      <ErrorAlert action={<Button>Save again</Button>}>
+        Hole 13 is not saved. Check your signal.
+      </ErrorAlert>
+      <ClubKeys
+        clubs={CLUBS}
+        selected={corrected ? 'Driver' : club}
+        onSelect={setClub}
+      />
       <StrokeResultKeys
-        disabled={!club}
+        selected={corrected ? 'rough' : undefined}
+        disabled={!club && !corrected}
+        hasNext={corrected}
         onSelect={() => setClub(undefined)}
+      />
+    </EntryScreen>
+  )
+}
+
+function StartSample() {
+  return (
+    <EntryScreen
+      title="Hole 4, par 4"
+      detail="Ball on: ?"
+      onBack={open('')}
+      strokes={2}
+      trail={
+        <StrokeEntry
+          club="Driver"
+          result="hazard"
+          penalties={1}
+          selected={false}
+          onClick={nothing}
+        />
+      }
+      footer={footer}
+    >
+      <StartingPositionKeys
+        title="Hazard, +1. Where was the ball dropped?"
+        hasTee
+        onSelect={nothing}
       />
     </EntryScreen>
   )
@@ -118,9 +162,25 @@ function PuttingSample() {
     <EntryScreen
       title="Hole 4, par 4"
       detail="Ball on: Green"
-      onDetail={nothing}
-      strokes={2}
-      trail="Driver › Fairway · 7i › Green"
+      onBack={open('')}
+      strokes={4}
+      trail={
+        <>
+          <StrokeEntry
+            club="7i"
+            result="green"
+            penalties={0}
+            selected={false}
+            onClick={nothing}
+          />
+          <PuttingEntry
+            distance="long"
+            putts={3}
+            selected={false}
+            onClick={nothing}
+          />
+        </>
+      }
       footer={footer}
     >
       {exact ? (
@@ -145,22 +205,17 @@ function CountSample() {
       title="Hole 14, par 4"
       detail="Scorecard: 68 (+15)"
       onDetail={nothing}
+      onBack={open('')}
       strokes={strokes}
       footer={
         <>
           <Button look="quiet">‹ Hole 13</Button>
+          <Button look="quiet">Record Strokes</Button>
           <Button look="quiet">Hole 15 ›</Button>
         </>
       }
     >
-      <ErrorAlert>
-        Hole 14 is not saved. Check your signal, then record it again.
-      </ErrorAlert>
-      <StrokeCountKeys
-        selected={strokes}
-        disabled={false}
-        onSelect={setStrokes}
-      />
+      <StrokeCountKeys selected={strokes} onSelect={setStrokes} />
     </EntryScreen>
   )
 }

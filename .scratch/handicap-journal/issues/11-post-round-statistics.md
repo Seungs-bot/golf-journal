@@ -8,6 +8,8 @@
 
 **Status:** ready-for-agent
 
+**Note:** Since ticket 07, `strokes` says whether OB was replayed or dropped forward. A penalty while putting is saved on the last Stroke before the green.
+
 - [ ] All six areas are shown with the measures in the requirements
 - [ ] Wasted Strokes follow the rules in the requirements, and no stroke is counted twice
 - [ ] One headline names the area with the most Wasted Strokes, and reads sensibly when there are none or a tie

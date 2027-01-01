@@ -1,39 +1,15 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ClubPicture, type ClubType } from './ClubPicture'
-import bunker from './photos/bunker.webp'
-import edge from './photos/edge.webp'
-import fairway from './photos/fairway.webp'
-import green from './photos/green.webp'
-import hazard from './photos/hazard.webp'
-import holed from './photos/holed.webp'
-import ob from './photos/ob.webp'
-import rough from './photos/rough.webp'
+import { Button } from './forms'
+import {
+  DISTANCES,
+  RESULTS,
+  STARTING_POSITIONS,
+  type FirstPuttDistance,
+  type StartingPosition,
+  type StrokeResult,
+} from './places'
 import './ui.css'
-
-// In the order shown. Each colour is in theme.css.
-const RESULTS = {
-  fairway: { name: 'Fairway', photo: fairway, colour: 'var(--result-fairway)' },
-  rough: { name: 'Rough', photo: rough, colour: 'var(--result-rough)' },
-  bunker: { name: 'Bunker', photo: bunker, colour: 'var(--result-bunker)' },
-  edge: { name: 'Edge of green', photo: edge, colour: 'var(--result-edge)' },
-  green: { name: 'Green', photo: green, colour: 'var(--result-green)' },
-  hazard: { name: 'Hazard', photo: hazard, colour: 'var(--result-hazard)' },
-  ob: { name: 'OB / lost', photo: ob, colour: 'var(--result-ob)' },
-  holed: { name: 'Holed', photo: holed, colour: 'var(--result-holed)' },
-}
-export type StrokeResult = keyof typeof RESULTS
-
-const DISTANCES = {
-  short: { name: 'Short', range: 'under 2m', photo: holed },
-  medium: { name: 'Medium', range: '2-8m', photo: green },
-  long: { name: 'Long', range: 'over 8m', photo: edge },
-}
-export type FirstPuttDistance = keyof typeof DISTANCES
-
-export interface Club {
-  name: string
-  type: ClubType
-}
 
 const keysOf = <T extends object>(object: T) =>
   Object.keys(object) as (keyof T)[]
@@ -43,6 +19,7 @@ export function EntryScreen({
   title,
   detail,
   onDetail,
+  onBack,
   strokes,
   trail,
   trailAction,
@@ -52,31 +29,53 @@ export function EntryScreen({
   title: string
   /** Shown on a button under the title, such as where the ball is. */
   detail: string
-  /** The user tapped it, such as to correct where the ball is. */
-  onDetail: () => void
+  /** The user tapped it, such as to correct where the ball is. Leave out if they cannot. */
+  onDetail?: () => void
+  /** Leaves the hole for the Scorecard. */
+  onBack: () => void
   /** On this hole. Leave out while nothing is recorded. */
   strokes?: number
-  /** What has been recorded on this hole so far, newest last. Leave out for a stroke count only. */
-  trail?: string
+  /**
+   * What has been recorded on this hole so far, newest last: StrokeEntries, then a
+   * PuttingEntry. Or a short text instead. Leave out for a stroke count only.
+   */
+  trail?: ReactNode
   /** A Button about the newest entry, such as the forward drop after OB. */
   trailAction?: ReactNode
-  /** Two Buttons. */
+  /** Two or three Buttons. */
   footer: ReactNode
   /** One or two of the groups of keys below, and an ErrorAlert if needed. */
   children: ReactNode
 }) {
-  const trailElement = useRef<HTMLParagraphElement>(null)
+  const trailElement = useRef<HTMLDivElement>(null)
+  const shown = useRef('')
   useEffect(() => {
-    // Keep the newest entry in sight.
+    // Keep the selected entry in sight, or else the newest. Only when something changed, as
+    // the user may have scrolled.
     const element = trailElement.current
-    if (element) element.scrollLeft = element.scrollWidth
-  }, [trail, trailAction])
+    if (!element) return
+    const selected = element.querySelector<HTMLElement>('[aria-pressed="true"]')
+    const now = `${element.textContent}/${selected?.textContent}/${element.clientWidth}`
+    if (now === shown.current) return
+    shown.current = now
+    element.scrollLeft = selected
+      ? selected.offsetLeft - element.offsetLeft
+      : element.scrollWidth
+  })
   return (
     <div className="screen screen-entry">
       <header className="hole-header">
+        <Button look="quiet" aria-label="Scorecard" onClick={onBack}>
+          ‹
+        </Button>
         <div>
           <h1>{title}</h1>
-          <button type="button" className="hole-detail" onClick={onDetail}>
+          <button
+            type="button"
+            className="hole-detail"
+            disabled={!onDetail}
+            onClick={onDetail}
+          >
             {detail}
           </button>
         </div>
@@ -87,7 +86,9 @@ export function EntryScreen({
       <main className="entry-body">
         {trail !== undefined && (
           <div className="trail">
-            <p ref={trailElement}>{trail}</p>
+            <div ref={trailElement} className="trail-entries">
+              {trail}
+            </div>
             {trailAction}
           </div>
         )}
@@ -98,15 +99,66 @@ export function EntryScreen({
   )
 }
 
-export function ClubKeys({
+/** A Stroke in the trail. Tapping it selects it for a correction. */
+export function StrokeEntry({
+  club,
+  result,
+  penalties,
+  selected,
+  onClick,
+}: {
+  club: string
+  result: StrokeResult
+  penalties: number
+  selected: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="trail-entry"
+      aria-pressed={selected}
+      onClick={onClick}
+    >
+      {club} › {RESULTS[result].name}
+      {penalties > 0 && ` +${penalties}`}
+    </button>
+  )
+}
+
+/** All the putts, at the end of the trail. Tapping it selects it for a correction. */
+export function PuttingEntry({
+  distance,
+  putts,
+  selected,
+  onClick,
+}: {
+  distance: FirstPuttDistance
+  putts: number
+  selected: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="trail-entry"
+      aria-pressed={selected}
+      onClick={onClick}
+    >
+      {DISTANCES[distance].name}, {putts} {putts === 1 ? 'putt' : 'putts'}
+    </button>
+  )
+}
+
+export function ClubKeys<Name extends string>({
   clubs,
   selected,
   onSelect,
 }: {
-  clubs: Club[]
+  clubs: { name: Name; type: ClubType }[]
   /** The selected club's name. */
-  selected?: string
-  onSelect: (name: string) => void
+  selected?: Name
+  onSelect: (name: Name) => void
 }) {
   return (
     <KeyGroup title="Club" columns={5} height={3}>
@@ -127,11 +179,17 @@ export function ClubKeys({
 }
 
 export function StrokeResultKeys({
+  selected,
   disabled,
+  hasNext,
   onSelect,
 }: {
+  /** What is recorded now, when correcting a Stroke. */
+  selected?: StrokeResult
   /** No club is selected yet. */
-  disabled: boolean
+  disabled?: boolean
+  /** Another Stroke follows, so this one cannot have reached the green or the hole. */
+  hasNext?: boolean
   onSelect: (result: StrokeResult) => void
 }) {
   return (
@@ -141,12 +199,44 @@ export function StrokeResultKeys({
           key={result}
           photo={RESULTS[result].photo}
           colour={RESULTS[result].colour}
-          disabled={disabled}
+          selected={selected && selected === result}
+          disabled={
+            disabled || (hasNext && (result === 'green' || result === 'holed'))
+          }
           onClick={() => onSelect(result)}
         >
           {RESULTS[result].name}
         </PhotoKey>
       ))}
+    </KeyGroup>
+  )
+}
+
+/** Where a Stroke starts, when that does not follow from the one before. */
+export function StartingPositionKeys({
+  title,
+  hasTee,
+  onSelect,
+}: {
+  title: string
+  /** Whether the ball can be back on the tee. */
+  hasTee: boolean
+  onSelect: (position: StartingPosition) => void
+}) {
+  return (
+    <KeyGroup title={title} columns={2} height={1}>
+      {keysOf(STARTING_POSITIONS)
+        .filter((position) => hasTee || position !== 'tee')
+        .map((position) => (
+          <PhotoKey
+            key={position}
+            photo={STARTING_POSITIONS[position].photo}
+            colour={STARTING_POSITIONS[position].colour}
+            onClick={() => onSelect(position)}
+          >
+            {STARTING_POSITIONS[position].name}
+          </PhotoKey>
+        ))}
     </KeyGroup>
   )
 }
@@ -223,12 +313,10 @@ const HIGHEST_COUNT = 30
 /** The number of strokes for a whole hole: 1 to 11 at once, and up to 30 after one more tap. */
 export function StrokeCountKeys({
   selected,
-  disabled,
   onSelect,
 }: {
   /** What is recorded now. */
   selected?: number
-  disabled: boolean
   onSelect: (strokes: number) => void
 }) {
   const [high, setHigh] = useState((selected ?? 0) > HIGHEST_COMMON_COUNT)
@@ -241,14 +329,13 @@ export function StrokeCountKeys({
           <NumberKey
             key={strokes}
             selected={selected === strokes}
-            disabled={disabled}
             onClick={() => onSelect(strokes)}
           >
             {strokes}
           </NumberKey>
         ),
       )}
-      <NumberKey disabled={disabled} onClick={() => setHigh(!high)}>
+      <NumberKey onClick={() => setHigh(!high)}>
         <small>
           {high ? `1-${HIGHEST_COMMON_COUNT}` : `${HIGHEST_COMMON_COUNT + 1}+`}
         </small>

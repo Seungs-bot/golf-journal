@@ -5,7 +5,7 @@ from datetime import date
 from typing import Annotated, Self
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -13,12 +13,17 @@ from golf_journal.auth import CurrentUser
 from golf_journal.courses import HoleDetails, SavedTee, current_version
 from golf_journal.database import DatabaseSession
 from golf_journal.models import (
+    Club,
     Course,
     CourseVersion,
+    FirstPuttDistance,
     HolesPlayed,
     Round,
     Scorecard,
     ScorecardHole,
+    StartingPosition,
+    Stroke,
+    StrokeResult,
     User,
 )
 
@@ -39,26 +44,109 @@ class NumberedHole(HoleDetails):
     number: int
 
 
-class CountOnlyHole(BaseModel):
-    """A whole hole, as the Recorder sends it."""
-
+class StrokeDetails(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    stroke_count: Annotated[int, Field(ge=1, le=30)]
+    club: Club
+    starting_position: StartingPosition
+    result: StrokeResult
+    penalty_strokes: Annotated[int, Field(ge=0, le=20)]
+    """All those added to this Stroke, including the ones that follow from its result."""
+    forward_drop: bool
+    """After OB: dropped forward for 2 Penalty Strokes, instead of replaying for 1."""
+
+    @model_validator(mode="after")
+    def _check_the_penalty(self) -> Self:
+        if self.forward_drop and self.result != "ob":
+            raise ValueError("Only OB or a lost ball can be followed by the forward drop.")
+        if self.result == "ob":
+            lowest = 2 if self.forward_drop else 1
+        else:
+            lowest = 1 if self.result == "hazard" else 0
+        if self.penalty_strokes < lowest:
+            raise ValueError(f"This Stroke adds at least {lowest}.")
+        return self
+
+
+class Putting(BaseModel):
+    first_putt_distance: FirstPuttDistance
+    putts: Annotated[int, Field(ge=1, le=30)]
+
+
+class RecordedHole(BaseModel):
+    """A whole hole, as the Recorder sends it, finished or not.
+
+    It has Strokes, or only a stroke count, or neither if everything on it was undone.
+    """
+
     revision: Annotated[int, Field(ge=1, le=1_000_000)]
     """Higher each time the Recorder changes the hole."""
+    stroke_count: Annotated[int, Field(ge=1, le=30)] | None = None
+    """Only for a Count-only Hole. Strokes are counted here."""
+    strokes: Annotated[list[StrokeDetails], Field(max_length=50)] = []
+    """In the order played, without putts."""
+    putting: Putting | None = None
+    """Leave out until the ball is holed, or if it was holed from off the green."""
+
+    @model_validator(mode="after")
+    def _check_the_strokes_fit_together(self) -> Self:
+        if self.strokes and self.stroke_count is not None:
+            raise ValueError("Send Strokes or a stroke count, not both.")
+        if self.strokes and self.strokes[0].starting_position != "tee":
+            raise ValueError("The first Stroke is from the tee.")
+        if any(stroke.result in ("green", "holed") for stroke in self.strokes[:-1]):
+            raise ValueError("After the green come putts, and after the hole nothing.")
+        if self.putting and self._last_result() != "green":
+            raise ValueError("Putting starts once a Stroke finishes on the green.")
+        return self
+
+    def _last_result(self) -> StrokeResult | None:
+        return self.strokes[-1].result if self.strokes else None
+
+    def total(self) -> int:
+        """The strokes so far, with putts and Penalty Strokes."""
+        if self.stroke_count is not None:
+            return self.stroke_count
+        putts = self.putting.putts if self.putting else 0
+        return len(self.strokes) + sum(stroke.penalty_strokes for stroke in self.strokes) + putts
+
+    def is_complete(self) -> bool:
+        return (
+            self.stroke_count is not None
+            or self.putting is not None
+            or self._last_result() == "holed"
+        )
 
 
-class SavedHole(CountOnlyHole):
+class SavedHole(BaseModel):
     number: int
+    revision: int
+    stroke_count: int
+    """So far, with putts and Penalty Strokes."""
+    strokes: list[StrokeDetails]
+    """None on a Count-only Hole, or if everything was undone."""
+    putting: Putting | None
+    is_complete: bool
+    """Whether the ball is in the hole. Only then does the hole count towards the score."""
+
+    @classmethod
+    def from_hole(cls, hole: ScorecardHole) -> Self:
+        return cls(
+            number=hole.number,
+            revision=hole.revision,
+            stroke_count=hole.stroke_count,
+            strokes=[StrokeDetails.model_validate(stroke) for stroke in hole.strokes],
+            putting=Putting(first_putt_distance=hole.first_putt_distance, putts=hole.putts)
+            if hole.first_putt_distance and hole.putts
+            else None,
+            is_complete=hole.is_complete,
+        )
 
 
 class SavedScorecard(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: uuid.UUID
     holes: list[SavedHole]
-    """Only those recorded so far."""
+    """Only those recorded so far, even if only partly."""
 
 
 class SavedRound(BaseModel):
@@ -79,7 +167,9 @@ class SavedRound(BaseModel):
             played_on=round_.played_on,
             tee=SavedTee.model_validate(scorecard.tee),
             holes=[NumberedHole.model_validate(hole) for hole in round_.holes],
-            scorecard=SavedScorecard.model_validate(scorecard),
+            scorecard=SavedScorecard(
+                id=scorecard.id, holes=[SavedHole.from_hole(hole) for hole in scorecard.holes]
+            ),
         )
 
 
@@ -89,6 +179,7 @@ class RoundSummary(BaseModel):
     played_on: date
     hole_count: int
     holes_recorded: int
+    """Only complete ones, as in the stroke count."""
     stroke_count: int
 
 
@@ -130,7 +221,7 @@ def list_rounds(user: CurrentUser, session: DatabaseSession) -> list[RoundSummar
         .select_from(Scorecard)
         .join(Scorecard.round)
         .join(Round.course_version)
-        .outerjoin(Scorecard.holes)
+        .outerjoin(Scorecard.holes.and_(ScorecardHole.is_complete))
         .where(Scorecard.player_id == user.id)
         .group_by(Round.id, CourseVersion.id)
         .order_by(Round.played_on.desc(), Round.created_at.desc())
@@ -162,7 +253,7 @@ def get_round(round_id: uuid.UUID, user: CurrentUser, session: DatabaseSession) 
 def save_hole(
     scorecard_id: uuid.UUID,
     number: int,
-    hole: CountOnlyHole,
+    hole: RecordedHole,
     user: CurrentUser,
     session: DatabaseSession,
 ) -> SavedHole:
@@ -174,17 +265,30 @@ def save_hole(
     if number not in (played.number for played in scorecard.round.holes):
         raise HTTPException(404, "This hole is not part of the Round.")
     sent = insert(ScorecardHole).values(
-        scorecard_id=scorecard.id, number=number, **hole.model_dump()
+        scorecard_id=scorecard.id,
+        number=number,
+        stroke_count=hole.total(),
+        is_complete=hole.is_complete(),
+        first_putt_distance=hole.putting.first_putt_distance if hole.putting else None,
+        putts=hole.putting.putts if hole.putting else None,
+        revision=hole.revision,
     )
-    session.execute(
+    is_newer = session.scalar(
         sent.on_conflict_do_update(
             index_elements=[ScorecardHole.scorecard_id, ScorecardHole.number],
             set_=dict(sent.excluded.items()),
             where=ScorecardHole.revision < sent.excluded.revision,
-        )
+        ).returning(ScorecardHole.number)
     )
+    saved = session.get_one(ScorecardHole, (scorecard.id, number), populate_existing=True)
+    if is_newer is not None:
+        # The row stays locked until the commit, so two copies cannot mix their Strokes.
+        saved.strokes = [
+            Stroke(position=position, **stroke.model_dump())
+            for position, stroke in enumerate(hole.strokes, start=1)
+        ]
     session.commit()
-    return SavedHole.model_validate(session.get_one(ScorecardHole, (scorecard.id, number)))
+    return SavedHole.from_hole(saved)
 
 
 def _own_scorecard(session: DatabaseSession, scorecard_id: uuid.UUID, user: User) -> Scorecard:

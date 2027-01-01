@@ -18,6 +18,7 @@ This page covers running the app on your own computer. For the live app and its 
 - Node.js 24
 - PostgreSQL installed on your computer, for the tests only. They start their own temporary
   server, so you need no password and your own databases are not touched.
+- Google Chrome, for the browser test only
 
 If `uv` is not found, close every terminal and editor window and open them again.
 
@@ -117,7 +118,8 @@ To take the role away from someone, run the same lines with their email and `is_
 
 ## Test
 
-Backend tests and type check:
+All tests, and the backend type check. One test builds the frontend and plays a Round in Chrome, so
+run `npm install` in `frontend/` first:
 
 ```
 cd backend
@@ -125,8 +127,7 @@ uv run pytest
 uv run mypy
 ```
 
-Frontend type check, build and lint. There are no frontend tests yet: the spec plans one browser
-test, which arrives with recording.
+Frontend type check, build and lint:
 
 ```
 cd frontend

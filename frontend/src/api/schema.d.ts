@@ -156,16 +156,6 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * CountOnlyHole
-         * @description A whole hole, as the Recorder sends it.
-         */
-        CountOnlyHole: {
-            /** Stroke Count */
-            stroke_count: number;
-            /** Revision */
-            revision: number;
-        };
-        /**
          * CourseDetails
          * @description What an Admin enters. Everything is compulsory, so that every Round there can count.
          */
@@ -221,6 +211,34 @@ export interface components {
             stroke_index: number;
             /** Number */
             number: number;
+        };
+        /** Putting */
+        Putting: {
+            /**
+             * First Putt Distance
+             * @enum {string}
+             */
+            first_putt_distance: "short" | "medium" | "long";
+            /** Putts */
+            putts: number;
+        };
+        /**
+         * RecordedHole
+         * @description A whole hole, as the Recorder sends it, finished or not.
+         *
+         *     It has Strokes, or only a stroke count, or neither if everything on it was undone.
+         */
+        RecordedHole: {
+            /** Revision */
+            revision: number;
+            /** Stroke Count */
+            stroke_count?: number | null;
+            /**
+             * Strokes
+             * @default []
+             */
+            strokes: components["schemas"]["StrokeDetails"][];
+            putting?: components["schemas"]["Putting"] | null;
         };
         /**
          * RoundChoices
@@ -287,12 +305,17 @@ export interface components {
         };
         /** SavedHole */
         SavedHole: {
-            /** Stroke Count */
-            stroke_count: number;
-            /** Revision */
-            revision: number;
             /** Number */
             number: number;
+            /** Revision */
+            revision: number;
+            /** Stroke Count */
+            stroke_count: number;
+            /** Strokes */
+            strokes: components["schemas"]["StrokeDetails"][];
+            putting: components["schemas"]["Putting"] | null;
+            /** Is Complete */
+            is_complete: boolean;
         };
         /** SavedRound */
         SavedRound: {
@@ -336,6 +359,28 @@ export interface components {
             course_rating: number;
             /** Slope Rating */
             slope_rating: number;
+        };
+        /** StrokeDetails */
+        StrokeDetails: {
+            /**
+             * Club
+             * @enum {string}
+             */
+            club: "Driver" | "3W" | "5W" | "4H" | "5i" | "6i" | "7i" | "8i" | "9i" | "PW" | "GW" | "SW" | "LW" | "Putter";
+            /**
+             * Starting Position
+             * @enum {string}
+             */
+            starting_position: "tee" | "fairway" | "rough" | "bunker" | "edge";
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "fairway" | "rough" | "bunker" | "edge" | "green" | "hazard" | "ob" | "holed";
+            /** Penalty Strokes */
+            penalty_strokes: number;
+            /** Forward Drop */
+            forward_drop: boolean;
         };
         /** TeeDetails */
         TeeDetails: {
@@ -671,7 +716,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CountOnlyHole"];
+                "application/json": components["schemas"]["RecordedHole"];
             };
         };
         responses: {

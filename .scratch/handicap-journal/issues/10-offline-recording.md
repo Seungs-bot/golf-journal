@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-**Note:** Ticket 06 already started the sync scenario, in `backend/tests/test_sync.py`, with resends and out-of-order arrival. Extend it.
+**Note:** Ticket 06 already started the sync scenario, in `backend/tests/test_sync.py`, with resends and out-of-order arrival. Extend it. Ticket 07 started the browser test, in `backend/tests/test_browser.py`, and sends holes from `frontend/src/screens/useRound.ts`, which keeps unsent ones in memory only.
 
 - [ ] The app can be installed on a phone's home screen, and an open Round loads without signal
 - [ ] Every tap is saved on the phone first and survives closing the app

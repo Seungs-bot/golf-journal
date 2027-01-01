@@ -8,6 +8,8 @@
 
 **Status:** ready-for-agent
 
+**Note:** Since ticket 07, the clubs that can be recorded are a fixed list: `Club` in `backend/src/golf_journal/models.py`, with their pictures in `frontend/src/clubs.ts`.
+
 - [ ] A new user starts with a standard Club Set and can save changes to it
 - [ ] Each Round begins with the saved Club Set, which can be adjusted for that Round without changing the saved one
 - [ ] Likely clubs for the situation appear first

@@ -3,7 +3,16 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, UniqueConstraint, false, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Numeric,
+    UniqueConstraint,
+    false,
+    func,
+    true,
+)
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -14,6 +23,16 @@ from sqlalchemy.orm import (
 
 HolesPlayed = Literal["all", "front_9", "back_9"]
 """Which holes of its Course a Round is played on."""
+
+Club = Literal[
+    "Driver", "3W", "5W", "4H", "5i", "6i", "7i", "8i", "9i", "PW", "GW", "SW", "LW", "Putter"
+]
+StartingPosition = Literal["tee", "fairway", "rough", "bunker", "edge"]
+"""Never the green, as putts are not recorded as Strokes."""
+StrokeResult = Literal["fairway", "rough", "bunker", "edge", "green", "hazard", "ob", "holed"]
+"""`edge` is the edge of the green. `ob` is also a lost ball."""
+FirstPuttDistance = Literal["short", "medium", "long"]
+"""Under 2m, 2-8m, or over 8m."""
 
 
 class Base(DeclarativeBase):
@@ -139,7 +158,10 @@ class Scorecard(Base):
 
 
 class ScorecardHole(Base):
-    """A hole as last recorded. Holes not recorded yet have no row."""
+    """A hole as last recorded, perhaps only partly. Holes never recorded have no row.
+
+    A Count-only Hole has a stroke count and no Strokes. An undone hole has neither.
+    """
 
     __tablename__ = "scorecard_holes"
 
@@ -147,5 +169,39 @@ class ScorecardHole(Base):
     number: Mapped[int] = mapped_column(primary_key=True)
     """Its number on the Course, so the back 9 starts at 10."""
     stroke_count: Mapped[int]
+    """So far, with putts and Penalty Strokes."""
+    is_complete: Mapped[bool] = mapped_column(server_default=true())
+    """Whether the ball is in the hole. Only then does the hole count towards the score."""
+    first_putt_distance: Mapped[FirstPuttDistance | None]
+    putts: Mapped[int | None]
+    """Empty if there were none, and then so is the First Putt Distance."""
     revision: Mapped[int]
     """Goes up each time the Recorder changes the hole, so that an older copy is recognised."""
+
+    strokes: Mapped[list["Stroke"]] = relationship(
+        order_by="Stroke.position", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class Stroke(Base):
+    """One swing from off the green. Putts are only counted, on the hole."""
+
+    __tablename__ = "strokes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["scorecard_id", "hole_number"],
+            ["scorecard_holes.scorecard_id", "scorecard_holes.number"],
+        ),
+    )
+
+    scorecard_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    hole_number: Mapped[int] = mapped_column(primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True)
+    """Its place in the order played, from 1."""
+    club: Mapped[Club]
+    starting_position: Mapped[StartingPosition]
+    result: Mapped[StrokeResult]
+    penalty_strokes: Mapped[int]
+    """All those added to this Stroke, including the ones that follow from its result."""
+    forward_drop: Mapped[bool]
+    """After OB: dropped forward for 2 Penalty Strokes, instead of replaying for 1."""

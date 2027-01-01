@@ -5,6 +5,18 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 
+def stroke(
+    club: str, start: str, result: str, penalties: int = 0, forward_drop: bool = False
+) -> dict[str, Any]:
+    return {
+        "club": club,
+        "starting_position": start,
+        "result": result,
+        "penalty_strokes": penalties,
+        "forward_drop": forward_drop,
+    }
+
+
 def test_holes_arriving_twice_or_out_of_order_do_no_harm(
     client: TestClient, sign_in: Callable[..., dict[str, str]], example_park: dict[str, Any]
 ) -> None:
@@ -20,41 +32,106 @@ def test_holes_arriving_twice_or_out_of_order_do_no_harm(
         },
     ).json()
 
-    def send(number: int, stroke_count: int, revision: int) -> tuple[int, int]:
-        """Send a hole, and return what the server has for it afterwards."""
-        response = client.put(
-            f"/scorecards/{started['scorecard']['id']}/holes/{number}",
-            headers=player,
-            json={"stroke_count": stroke_count, "revision": revision},
+    def put(number: int, hole: dict[str, Any]) -> Any:
+        return client.put(
+            f"/scorecards/{started['scorecard']['id']}/holes/{number}", headers=player, json=hole
         )
+
+    def send(number: int, revision: int, **hole: Any) -> dict[str, Any]:
+        """Send a hole, and return what the server has for it afterwards."""
+        response = put(number, hole | {"revision": revision})
         assert response.status_code == 200, response.text
-        saved = response.json()
+        saved: dict[str, Any] = response.json()
         assert saved["number"] == number
+        return saved
+
+    def send_count(number: int, stroke_count: int, revision: int) -> tuple[int, int]:
+        saved = send(number, revision, stroke_count=stroke_count)
         return saved["stroke_count"], saved["revision"]
 
-    assert send(2, 6, revision=1) == (6, 1)
-    assert send(2, 6, revision=1) == (6, 1), "sent again, because the first answer was lost"
-    assert send(1, 4, revision=1) == (4, 1), "holes can arrive in any order"
+    assert send_count(2, 6, revision=1) == (6, 1)
+    assert send_count(2, 6, revision=1) == (6, 1), "sent again, because the first answer was lost"
+    assert send_count(1, 4, revision=1) == (4, 1), "holes can arrive in any order"
 
     # Two changes arrive the wrong way round, so the later one must win.
-    assert send(2, 7, revision=3) == (7, 3)
-    assert send(2, 5, revision=2) == (7, 3)
-    assert send(2, 8, revision=3) == (7, 3), "a revision it already has is ignored"
-    assert send(2, 5, revision=4) == (5, 4)
+    assert send_count(2, 7, revision=3) == (7, 3)
+    assert send_count(2, 5, revision=2) == (7, 3)
+    assert send_count(2, 8, revision=3) == (7, 3), "a revision it already has is ignored"
+    assert send_count(2, 5, revision=4) == (5, 4)
 
-    resumed = client.get(f"/rounds/{started['id']}", headers=player).json()
-    assert resumed["scorecard"]["holes"] == [
-        {"number": 1, "stroke_count": 4, "revision": 1},
-        {"number": 2, "stroke_count": 5, "revision": 4},
+    # Hole 3 is sent after every Stroke. An older copy arriving late takes nothing away.
+    strokes = [
+        stroke("Driver", "tee", "ob", 1),
+        stroke("Driver", "tee", "ob", 2, forward_drop=True),
+        stroke("5i", "fairway", "hazard", 1),
+        stroke("SW", "rough", "green", 1),
     ]
+    assert send(3, 2, strokes=strokes[:2])["stroke_count"] == 5
+    assert send(3, 1, strokes=strokes[:1])["strokes"] == strokes[:2]
+    unfinished = send(3, 4, strokes=strokes)
+    assert (unfinished["stroke_count"], unfinished["is_complete"]) == (9, False)
+
+    def listed() -> tuple[int, int]:
+        (round_,) = client.get("/rounds", headers=player).json()
+        return round_["holes_recorded"], round_["stroke_count"]
+
+    assert listed() == (2, 9), "a hole still being played is not in the total"
+
+    three_putts = {"first_putt_distance": "long", "putts": 3}
+    finished = {
+        "number": 3,
+        "revision": 5,
+        "stroke_count": 12,
+        "strokes": strokes,
+        "putting": three_putts,
+        "is_complete": True,
+    }
+    assert send(3, 5, strokes=strokes, putting=three_putts) == finished
+    assert listed() == (3, 21)
+
+    # Hole 4 is holed from off the green. Hole 5 is undone again, and hole 6 is only counted.
+    holed = [stroke("9i", "tee", "edge"), stroke("Putter", "edge", "holed")]
+    assert send(4, 1, strokes=holed)["is_complete"] is True
+    send(5, 1, strokes=holed)
+    assert send(5, 2)["is_complete"] is False
+    send(6, 1, strokes=holed)
+    assert send(6, 2, stroke_count=7)["strokes"] == []
+
+    resumed = client.get(f"/rounds/{started['id']}", headers=player).json()["scorecard"]["holes"]
+    assert resumed[2] == finished
+    assert [
+        (h["number"], h["revision"], h["stroke_count"], len(h["strokes"]), h["is_complete"])
+        for h in resumed
+    ] == [
+        (1, 1, 4, 0, True),
+        (2, 4, 5, 0, True),
+        (3, 5, 12, 4, True),
+        (4, 1, 2, 2, True),
+        (5, 2, 0, 0, False),
+        (6, 2, 7, 0, True),
+    ]
+    assert listed() == (5, 30)
 
     # A hole that is not being played cannot slip into the total.
-    for number, stroke_count, status in [(10, 4, 404), (0, 4, 404), (3, 0, 422), (3, 31, 422)]:
-        response = client.put(
-            f"/scorecards/{started['scorecard']['id']}/holes/{number}",
-            headers=player,
-            json={"stroke_count": stroke_count, "revision": 1},
-        )
-        assert response.status_code == status
-    (listed,) = client.get("/rounds", headers=player).json()
-    assert (listed["holes_recorded"], listed["stroke_count"]) == (2, 9)
+    for number in (0, 10):
+        assert put(number, {"stroke_count": 4, "revision": 1}).status_code == 404
+    # Nor can one that could not have happened, as it would spoil the statistics.
+    on_green = stroke("7i", "tee", "green")
+    impossible_holes: list[dict[str, Any]] = [
+        {"stroke_count": 0},
+        {"stroke_count": 31},
+        {"stroke_count": 1, "strokes": [on_green]},
+        {"putting": three_putts},
+        {"strokes": [stroke("7i", "tee", "rough")], "putting": three_putts},
+        {"strokes": [on_green], "putting": {"first_putt_distance": "long", "putts": 0}},
+        {"strokes": [stroke("7i", "fairway", "green")]},
+        {"strokes": [stroke("7i", "tee", "holed"), stroke("7i", "rough", "green")]},
+        {"strokes": [on_green, stroke("PW", "rough", "green")]},
+        {"strokes": [stroke("7i", "tee", "ob")]},
+        {"strokes": [stroke("7i", "tee", "ob", 1, forward_drop=True)]},
+        {"strokes": [stroke("7i", "tee", "rough", 2, forward_drop=True)]},
+        {"strokes": [stroke("Broom", "tee", "rough")]},
+    ]
+    for impossible in impossible_holes:
+        assert put(7, impossible | {"revision": 1}).status_code == 422, impossible
+    assert listed() == (5, 30)

@@ -57,6 +57,11 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     admin, golfer = sign_in(admin_id, "Ann Admin"), sign_in(uuid.uuid4(), "Ben Golfer")
     client.get("/me", headers=admin)
     make_first_admin(database_url, admin_id)
+    from_other_tests = [course["id"] for course in client.get("/courses", headers=admin).json()]
+
+    def list_courses() -> list[dict[str, Any]]:
+        courses = client.get("/courses", headers=golfer).json()
+        return [course for course in courses if course["id"] not in from_other_tests]
 
     added = client.post("/courses", headers=admin, json=EXAMPLE_PARK)
     assert added.status_code == 201, added.text
@@ -123,8 +128,7 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     )
 
     # Every user can find and view them, but nobody who is not signed in.
-    courses = client.get("/courses", headers=golfer).json()
-    assert [(c["name"], c["hole_count"]) for c in courses] == [
+    assert [(c["name"], c["hole_count"]) for c in list_courses()] == [
         ("another Course", 9),
         ("Example Park", 18),
     ]
@@ -165,7 +169,7 @@ def test_who_can_see_and_edit_official_courses_and_what_is_rejected(
     assert without_ids(now) == without_ids(shorter)
     assert now["tees"][0]["id"] == white["id"]
     assert now["tees"][1]["id"] != blue["id"]
-    assert len(client.get("/courses", headers=golfer).json()) == 2
+    assert len(list_courses()) == 2
 
 
 def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
@@ -216,7 +220,8 @@ def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
     assert client.get("/rounds").status_code == 401
     assert client.get("/rounds", headers=other).json() == []
     assert client.get(url, headers=player).json() == round_
-    assert client.put(hole, headers=player, json=five).status_code == 200
+    saved = client.put(hole, headers=player, json=five)
+    assert saved.status_code == 200
     (listed,) = client.get("/rounds", headers=player).json()
     assert listed == {
         "id": round_["id"],
@@ -254,7 +259,7 @@ def test_who_can_see_and_record_a_round_and_what_a_played_course_keeps(
     assert client.put(course_url, headers=admin, json=edit).status_code == 200
     now = client.get(url, headers=player).json()
     assert (now["holes"][0]["par"], now["tee"]["course_rating"]) == (5, 69.5)
-    assert now["scorecard"]["holes"] == [{"number": 10} | five]
+    assert now["scorecard"]["holes"] == [saved.json()]
 
     blue_only = edit | {"tees": edit["tees"][:1]}
     refused = client.put(course_url, headers=admin, json=blue_only)

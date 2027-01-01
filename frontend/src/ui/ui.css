@@ -52,7 +52,7 @@
 }
 
 /* The back button is beside the last line of the title. */
-.page-header .button {
+:is(.page-header, .hole-header) > .button {
   flex: none;
   min-width: var(--tap-min);
   min-height: var(--tap-min);
@@ -126,9 +126,26 @@
 }
 
 .error-alert {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--radius);
   background: var(--paper);
+  color: var(--ink);
+}
+
+.error-alert p {
+  flex: 1;
+}
+
+.error-alert .button {
+  flex: none;
+}
+
+/* The keys need the room. */
+.entry-body .error-alert {
+  padding: var(--space-1) var(--space-2);
 }
 
 .list {
@@ -263,6 +280,15 @@
   cursor: pointer;
 }
 
+/* Only text, in the same place as the button. */
+.hole-detail:disabled {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: inherit;
+  cursor: default;
+}
+
 .hole-header .stroke-count {
   flex: none;
   min-width: 4.25rem;
@@ -290,9 +316,14 @@
 
 .entry-footer {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: var(--space-2);
   padding: 0 var(--space-2) var(--space-2);
+}
+
+.entry-footer .button {
+  padding: 0 var(--space-0);
 }
 
 /* Always the same height, so the keys stay put when it fills or a button appears. */
@@ -303,10 +334,29 @@
   gap: var(--space-2);
 }
 
-.trail p {
+.trail-entries {
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   overflow-x: auto;
   white-space: nowrap;
+}
+
+.trail-entry {
+  flex: none;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border: var(--line) solid var(--quiet-line);
+  border-radius: var(--radius);
+  background: var(--quiet);
+  cursor: pointer;
+}
+
+.trail-entry[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink);
 }
 
 .trail .button {

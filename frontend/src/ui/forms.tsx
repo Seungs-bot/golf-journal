@@ -89,10 +89,20 @@ function LabelledField({
 }
 
 /** Something went wrong with the whole screen rather than one field. */
-export function ErrorAlert({ children }: { children: string }) {
+export function ErrorAlert({
+  action,
+  children,
+}: {
+  /** A Button that may fix it. */
+  action?: ReactNode
+  children: string
+}) {
   return (
-    <p role="alert" className="error error-alert">
-      {children}
-    </p>
+    <div className="error-alert">
+      <p role="alert" className="error">
+        {children}
+      </p>
+      {action}
+    </div>
   )
 }
