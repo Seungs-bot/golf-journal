@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Note:** The user must try it on a phone before this ticket can close.
 
@@ -14,8 +14,8 @@
 - [x] On the green, First Putt Distance and number of putts complete the hole in two taps; 4+ asks for the exact number
 - [x] OB, the forward drop after OB, hazard and "+1 penalty" all give the right count
 - [x] An entry can be undone
-- [ ] The user can open it on their own phone
-- [ ] The user has tried it, and their verdict and any layout decisions are recorded under `## Comments` in this ticket for ticket 07
+- [x] The user can open it on their own phone
+- [x] The user has tried it, and their verdict and any layout decisions are recorded under `## Comments` in this ticket for ticket 07
 
 ## Comments
 
@@ -41,4 +41,11 @@ To watch for in the trial:
 - In layout B the results replace the clubs, so a double tap could record a wrong Stroke Result.
 - The times on the last screen run only from the club tap to the result tap. They leave out finding the club.
 
-**Verdict and layout decisions:** to be added by the user.
+**Verdict and layout decisions (user, 2027-01-01):**
+
+- Two-tap entry feels good enough to build.
+- Use layout A, two grids: clubs above Stroke Results on one screen. On the green, First Putt Distance above number of putts.
+- After OB, replay from the same place (+1) by default, with a button to switch to the forward drop (+2).
+- After a forward drop, the ball counts as on the fairway.
+
+The user did not comment on the other assumptions above, so ticket 07 can start from them. This settles the arrangement and the rules, not the final look: colours, type and button styling are still open.
