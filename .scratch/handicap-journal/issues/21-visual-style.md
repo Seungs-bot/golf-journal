@@ -29,3 +29,15 @@ Recording Strokes stays in ticket 07. The sample screens here show the look and 
 - The looks: 1 Yardage book (white, ruled table, square, full course colours), 2 Course sign (white, heavy outlines, colour as a strip above black text), 3 Clubhouse (dark green, rounded raised keys, yellow main button).
 - Each look shows the same five screens: stroke, putting, a list, a form with an error, and sign-in. The arrangement is layout A throughout.
 - Checked so far: in desktop Chrome, every screen fits 360 x 600 without scrolling and every button is at least 44 px each way. Not checked on a real phone or in sunlight.
+
+**Round 1 verdict (user, 2027-01-01):** None of the three. Too minimalist. The look should be:
+
+- modern and professional, with a golf course feel
+- club buttons with the club's icon or photo in the background
+- "Where did it finish?" buttons with a background photo of what each place looks like, such as fairway, rough, bunker and hazard
+
+**2027-01-01, agent:** Round 2 is at the same link and on the same branch, with three new looks that all follow that direction. Round 1 is in the branch history.
+
+- The looks: 1 Dawn (course photo behind the whole screen, white keys, lime highlight), 2 Tour (photo header, light mown-stripe ground, solid colour label under each photo), 3 Turf (sunlit course photo, dark keys, gold highlight).
+- The clubs are drawn, one picture per type of club, because free club photos show brands and do not match each other. Photos come from Pexels and Unsplash, whose licences allow use in the app without credit. Sources: `prototypes/visual-style/PHOTOS.md` on the branch.
+- Checked so far, in desktop Chrome: every screen fits 360 x 600 without scrolling and every button is at least 44 px each way. Not checked on a real phone or in sunlight.
