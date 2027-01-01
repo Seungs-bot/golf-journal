@@ -58,7 +58,7 @@ ignores both copies. The values come from the **Connect** button at the top of t
 
 | Setting | Value |
 |---|---|
-| `DATABASE_URL` | The **Session pooler** connection string, with your database password in place of the placeholder. Replace special characters in the password with their [percent codes](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding), such as `%40` for `@`. |
+| `DATABASE_URL` | The **Session pooler** connection string. Replace all of `[YOUR-PASSWORD]` with your database password, leaving no square brackets. Replace special characters in the password with their [percent codes](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding), such as `%40` for `@`. |
 | `SUPABASE_URL`, `VITE_SUPABASE_URL` | The project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | The publishable key, starting with `sb_publishable_` |
 
