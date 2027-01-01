@@ -1,6 +1,7 @@
 import { createStore, del, entries, update } from 'idb-keyval'
 import { api, refusalText, type Schemas } from '../api/client'
 import { auth } from '../auth'
+import { FIRST_CLUB_SET, type ClubName } from '../clubs'
 import { isSame, NOTHING, withoutLastEntry, type HoleRecord } from './holeRecord'
 
 type SavedRound = Schemas['SavedRound']
@@ -32,12 +33,20 @@ export const NEW_HOLE: PhoneHole = {
   isRefused: false,
 }
 
+/** The clubs the Player has in a Round, as on this phone. */
+interface PhoneClubSet {
+  names: ClubName[]
+  /** `false` while the API may not know of the last change here. */
+  isSynced: boolean
+}
+
 /** A Round that was opened on this phone, with the user's Scorecard. */
 export interface PhoneRound {
   details: Omit<SavedRound, 'scorecard'>
   scorecardId: string
   /** Only those with something recorded, or undone. */
   holes: Record<number, PhoneHole>
+  clubSet: PhoneClubSet
   /** `waiting` means finished here, but the API does not know yet. */
   finished: 'no' | 'waiting' | 'yes'
 }
@@ -61,6 +70,21 @@ const DELETED = ['This Scorecard does not exist.', 'This Round does not exist.']
 /** One entry for each user and Round. */
 const storage = createStore('golf-journal', 'rounds')
 
+/** Everyone's Rounds on this phone, by user and Round. */
+async function storedRounds(): Promise<[string, PhoneRound][]> {
+  const stored = await entries<string, PhoneRound>(storage)
+  return stored.map(([key, round]) => [key, withClubSet(round)])
+}
+
+/** Adds what is missing from a Round stored before there were Club Sets. */
+const withClubSet = (round: PhoneRound): PhoneRound => ({
+  ...round,
+  clubSet: round.clubSet ?? { names: FIRST_CLUB_SET, isSynced: true },
+})
+
+const isSameClubSet = (a: PhoneClubSet, b: PhoneClubSet) =>
+  a.names.join() === b.names.join()
+
 export const isHoleSynced = (hole: PhoneHole) =>
   hole.revision === hole.savedRevision
 
@@ -68,7 +92,9 @@ export const unsyncedHoles = ({ holes }: PhoneRound) =>
   Object.values(holes).filter((hole) => !isHoleSynced(hole)).length
 
 export const isRoundSynced = (round: PhoneRound) =>
-  round.finished !== 'waiting' && unsyncedHoles(round) === 0
+  round.finished !== 'waiting' &&
+  round.clubSet.isSynced &&
+  unsyncedHoles(round) === 0
 
 export const areAllSynced = (rounds: Record<string, PhoneRound> = {}) =>
   Object.values(rounds).every(isRoundSynced)
@@ -78,8 +104,7 @@ export const isFinished = (round: PhoneRound) => round.finished !== 'no'
 
 /** Whether anyone's changes on this phone still have to sync, even if signed out. */
 export async function hasUnsyncedRounds(): Promise<boolean> {
-  const stored = await entries<string, PhoneRound>(storage)
-  return !areAllSynced(Object.fromEntries(stored))
+  return !areAllSynced(Object.fromEntries(await storedRounds()))
 }
 
 /**
@@ -130,18 +155,22 @@ export class PhoneRounds {
     }
   }
 
-  /** Puts a Round from the API on the phone, without losing what has not synced. */
-  add(saved: SavedRound): void {
-    void this.write(saved.id, (round) => withSaved(round, saved))
+  /**
+   * Puts a Round from the API on the phone, without losing what has not synced.
+   * `asked` is the Club Set here when the API was asked.
+   */
+  add(saved: SavedRound, asked?: PhoneClubSet): void {
+    void this.write(saved.id, (round) => withSaved(round, saved, asked))
   }
 
   /** Gets a Round from the API again, and puts it on the phone. */
   async refresh(id: string): Promise<{ data?: SavedRound }> {
     await this.ready
+    const asked = this.state.rounds?.[id]?.clubSet
     const { data, error, response } = await api.GET('/rounds/{round_id}', {
       params: { path: { round_id: id } },
     })
-    if (data && !this.state.gone.includes(id)) this.add(data)
+    if (data && !this.state.gone.includes(id)) this.add(data, asked)
     if (await this.isDeleted(response, error)) this.forgetDeleted(id)
     return { data }
   }
@@ -171,6 +200,14 @@ export class PhoneRounds {
   /** Stops mentioning a Scorecard that was deleted elsewhere. */
   acknowledgeLoss(): void {
     this.setState({ lostAt: undefined })
+  }
+
+  /** Strokes keep their club, even if it is no longer in the set. */
+  changeClubSet(id: string, names: ClubName[]): void {
+    void this.update(id, (round) => ({
+      ...round,
+      clubSet: { names, isSynced: false },
+    })).then(() => this.sync())
   }
 
   /** Allowed at any time. The API hears of it after the last hole. */
@@ -213,31 +250,52 @@ export class PhoneRounds {
     while (this.isRunning && navigator.onLine) {
       const next = this.nextToSend(refused)
       if (!next) return
-      const { id, round, number } = next
+      const { id, round, part } = next
       const { error, response } =
-        number === undefined
+        part === 'finished'
           ? await this.sendFinished(id, round)
-          : await this.sendHole(id, round, number)
+          : part === 'clubs'
+            ? await this.sendClubSet(id, round)
+            : await this.sendHole(id, round, part)
       if (response.ok) continue
       if (await this.isDeleted(response, error)) this.forgetDeleted(id)
-      else if (response.status === 422 && number !== undefined) {
-        refused.add(round.holes[number].record)
-        await this.markRefused(id, number, round.holes[number])
+      else if (response.status === 422 && typeof part === 'number') {
+        refused.add(round.holes[part].record)
+        await this.markRefused(id, part, round.holes[part])
       } else return
     }
   }
 
-  /** A hole, or if all those in a Round have synced, that it is finished. */
-  private nextToSend(refused: Set<HoleRecord>) {
+  /** A hole's number, or else the Club Set, or once all holes have synced, that it is finished. */
+  private nextToSend(
+    refused: Set<HoleRecord>,
+  ): { id: string; round: PhoneRound; part: number | 'clubs' | 'finished' } | undefined {
     for (const [id, round] of Object.entries(this.state.rounds ?? {})) {
       for (const [number, hole] of Object.entries(round.holes)) {
         if (isHoleSynced(hole) || refused.has(hole.record)) continue
-        return { id, round, number: Number(number) }
+        return { id, round, part: Number(number) }
       }
+      if (!round.clubSet.isSynced) return { id, round, part: 'clubs' }
       if (round.finished === 'waiting' && unsyncedHoles(round) === 0) {
-        return { id, round }
+        return { id, round, part: 'finished' }
       }
     }
+  }
+
+  private async sendClubSet(id: string, { scorecardId, clubSet: sent }: PhoneRound) {
+    const answer = await api.PUT('/scorecards/{scorecard_id}/club-set', {
+      params: { path: { scorecard_id: scorecardId } },
+      body: sent.names,
+    })
+    if (answer.response.ok) {
+      // It may have changed meanwhile.
+      await this.update(id, (round) =>
+        isSameClubSet(round.clubSet, sent)
+          ? { ...round, clubSet: { ...sent, isSynced: true } }
+          : round,
+      )
+    }
+    return answer
   }
 
   private async sendFinished(id: string, { scorecardId }: PhoneRound) {
@@ -301,7 +359,7 @@ export class PhoneRounds {
   private async read(): Promise<void> {
     let stored: [string, PhoneRound][] = []
     try {
-      stored = await entries<string, PhoneRound>(storage)
+      stored = await storedRounds()
     } catch {
       this.setState({ storageFailed: true })
     }
@@ -372,7 +430,7 @@ export class PhoneRounds {
     try {
       await update<PhoneRound>(
         this.key(id),
-        (stored) => change(stored ?? before),
+        (stored) => change(stored ? withClubSet(stored) : before),
         storage,
       )
     } catch {
@@ -408,11 +466,19 @@ function withStored(round: PhoneRound, stored: PhoneRound): PhoneRound {
     if (isNewer) holes[number] = hole
   }
   const finished = round.finished === 'no' ? stored.finished : round.finished
-  return { ...round, holes, finished }
+  const clubSet = round.clubSet.isSynced ? stored.clubSet : round.clubSet
+  return { ...round, holes, clubSet, finished }
 }
 
-function withSaved(round: PhoneRound | undefined, saved: SavedRound): PhoneRound {
+function withSaved(
+  round: PhoneRound | undefined,
+  saved: SavedRound,
+  asked?: PhoneClubSet,
+): PhoneRound {
   const { scorecard, ...details } = saved
+  const mine = round?.clubSet
+  // Changed here and perhaps synced since the API was asked, so its answer may be too old.
+  const keepsMine = mine && (!mine.isSynced || (asked && !isSameClubSet(mine, asked)))
   const holes = { ...round?.holes }
   for (const savedHole of scorecard.holes) {
     const hole = holes[savedHole.number]
@@ -426,6 +492,7 @@ function withSaved(round: PhoneRound | undefined, saved: SavedRound): PhoneRound
     details,
     scorecardId: scorecard.id,
     holes,
+    clubSet: keepsMine ? mine : { names: scorecard.club_set, isSynced: true },
     finished: scorecard.is_finished ? 'yes' : (round?.finished ?? 'no'),
   }
 }

@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-**Note:** Since ticket 07, `strokes` says whether OB was replayed or dropped forward. A penalty while putting is saved on the last Stroke before the green.
+**Note:** Since ticket 07, `strokes` says whether OB was replayed or dropped forward. A penalty while putting is saved on the last Stroke before the green. Since ticket 08, a 2i can be recorded, but the requirements only put 3-5 irons in the long game, so decide where it belongs.
 
 - [ ] All six areas are shown with the measures in the requirements
 - [ ] Wasted Strokes follow the rules in the requirements, and no stroke is counted twice

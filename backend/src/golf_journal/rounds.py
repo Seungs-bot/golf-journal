@@ -4,12 +4,13 @@ import uuid
 from datetime import date
 from typing import Annotated, Self
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from golf_journal.auth import CurrentUser
+from golf_journal.club_sets import ClubSet
 from golf_journal.courses import HoleDetails, SavedTee, current_version
 from golf_journal.database import DatabaseSession
 from golf_journal.models import (
@@ -38,6 +39,8 @@ class RoundChoices(BaseModel):
     holes_played: HolesPlayed
     played_on: date
     """Today where the golfer is, which the server cannot know."""
+    club_set: ClubSet | None = None
+    """Leave out for the one the golfer has saved."""
 
 
 class NumberedHole(HoleDetails):
@@ -153,6 +156,8 @@ class SavedScorecard(BaseModel):
     id: uuid.UUID
     is_finished: bool
     """Holes can still be missing, and then it does not count towards handicaps."""
+    club_set: list[Club]
+    """Strokes can have a club that was removed from it."""
     holes: list[SavedHole]
     """Only those recorded so far, even if only partly."""
 
@@ -178,6 +183,7 @@ class SavedRound(BaseModel):
             scorecard=SavedScorecard(
                 id=scorecard.id,
                 is_finished=scorecard.finished_at is not None,
+                club_set=scorecard.club_set,
                 holes=[SavedHole.from_hole(hole) for hole in scorecard.holes],
             ),
         )
@@ -214,6 +220,7 @@ def start_round(choices: RoundChoices, user: CurrentUser, session: DatabaseSessi
         ),
         player_id=user.id,
         tee=tee,
+        club_set=choices.club_set or user.club_set,
     )
     session.add(scorecard)
     session.commit()
@@ -307,6 +314,18 @@ def save_hole(
         ]
     session.commit()
     return SavedHole.from_hole(saved)
+
+
+@router.put("/scorecards/{scorecard_id}/club-set", status_code=204)
+def change_club_set(
+    scorecard_id: uuid.UUID,
+    clubs: Annotated[ClubSet, Body()],
+    user: CurrentUser,
+    session: DatabaseSession,
+) -> None:
+    """Change the clubs for this Round only. Strokes already recorded stay as they are."""
+    _lock_own_scorecard(session, scorecard_id, user).club_set = clubs
+    session.commit()
 
 
 @router.put("/scorecards/{scorecard_id}/finished", status_code=204)

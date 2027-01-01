@@ -253,6 +253,23 @@
   border: var(--line-thick) solid var(--error);
 }
 
+.club-set {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 3.5rem;
+  gap: var(--space-1);
+}
+
+/* Flat and grey, so that the chosen ones stand out even where colours are hard to see. */
+.club-set .key[aria-pressed='false'] {
+  background: var(--key-disabled);
+  box-shadow: none;
+}
+
+.club-set .key[aria-pressed='false'] svg {
+  opacity: 0.35;
+}
+
 /* Stroke and putting entry */
 .hole-header {
   display: flex;

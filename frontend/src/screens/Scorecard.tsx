@@ -15,7 +15,9 @@ function unsyncedText(round: PhoneRound): string {
   const count = unsyncedHoles(round)
   const what =
     count === 0
-      ? 'That you finished is not synced yet.'
+      ? round.finished === 'waiting'
+        ? 'That you finished is not synced yet.'
+        : 'Your change of clubs is not synced yet.'
       : `${holeCount(count)} ${count === 1 ? 'is' : 'are'} not synced yet.`
   return `${what} Everything is safe on this phone, and syncs when the app is open and has signal.`
 }
@@ -26,6 +28,7 @@ export function Scorecard({
   holes,
   alerts,
   onOpenHole,
+  onChangeClubs,
   onFinish,
   onDelete,
 }: {
@@ -34,6 +37,7 @@ export function Scorecard({
   /** ErrorAlerts about holes that are not as they were recorded. */
   alerts: ReactNode
   onOpenHole: (number: number) => void
+  onChangeClubs: () => void
   /** Opens the summary first. */
   onFinish: () => void
   /** Asks first. */
@@ -66,6 +70,7 @@ export function Scorecard({
           Finish
         </Button>
       )}
+      <Button onClick={onChangeClubs}>Change clubs</Button>
       <Button onClick={onDelete}>Delete Scorecard</Button>
     </Page>
   )

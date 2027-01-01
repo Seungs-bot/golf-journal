@@ -76,6 +76,7 @@ export function Home({ me }: { me: Schemas['Me'] }) {
       />
       {rounds.length > 0 && <p>More:</p>}
       <List>
+        <ListItem title="My Club Set" onClick={() => navigate('/club-set')} />
         <ListItem title="Courses" onClick={() => navigate('/courses')} />
         {me.is_admin && (
           <ListItem title="Admins" onClick={() => navigate('/admins')} />

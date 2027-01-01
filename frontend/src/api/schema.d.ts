@@ -55,6 +55,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/club-set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Club Set */
+        get: operations["get_club_set_me_club_set_get"];
+        /**
+         * Save Club Set
+         * @description Only changes what later Rounds begin with.
+         */
+        put: operations["save_club_set_me_club_set_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses": {
         parameters: {
             query?: never;
@@ -145,6 +166,26 @@ export interface paths {
          *     recorded without signal replace what another phone saved meanwhile.
          */
         put: operations["save_hole_scorecards__scorecard_id__holes__number__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scorecards/{scorecard_id}/club-set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Club Set
+         * @description Change the clubs for this Round only. Strokes already recorded stay as they are.
+         */
+        put: operations["change_club_set_scorecards__scorecard_id__club_set_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -308,6 +349,8 @@ export interface components {
              * Format: date
              */
             played_on: string;
+            /** Club Set */
+            club_set?: ("Driver" | "3W" | "4W" | "5W" | "7W" | "9W" | "2H" | "3H" | "4H" | "5H" | "6H" | "7H" | "2i" | "3i" | "4i" | "5i" | "6i" | "7i" | "8i" | "9i" | "PW" | "GW" | "SW" | "LW" | "Putter")[] | null;
         };
         /** RoundSummary */
         RoundSummary: {
@@ -390,6 +433,8 @@ export interface components {
             id: string;
             /** Is Finished */
             is_finished: boolean;
+            /** Club Set */
+            club_set: ("Driver" | "3W" | "4W" | "5W" | "7W" | "9W" | "2H" | "3H" | "4H" | "5H" | "6H" | "7H" | "2i" | "3i" | "4i" | "5i" | "6i" | "7i" | "8i" | "9i" | "PW" | "GW" | "SW" | "LW" | "Putter")[];
             /** Holes */
             holes: components["schemas"]["SavedHole"][];
         };
@@ -413,7 +458,7 @@ export interface components {
              * Club
              * @enum {string}
              */
-            club: "Driver" | "3W" | "5W" | "4H" | "5i" | "6i" | "7i" | "8i" | "9i" | "PW" | "GW" | "SW" | "LW" | "Putter";
+            club: "Driver" | "3W" | "4W" | "5W" | "7W" | "9W" | "2H" | "3H" | "4H" | "5H" | "6H" | "7H" | "2i" | "3i" | "4i" | "5i" | "6i" | "7i" | "8i" | "9i" | "PW" | "GW" | "SW" | "LW" | "Putter";
             /**
              * Starting Position
              * @enum {string}
@@ -529,6 +574,57 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_club_set_me_club_set_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": ("Driver" | "3W" | "4W" | "5W" | "7W" | "9W" | "2H" | "3H" | "4H" | "5H" | "6H" | "7H" | "2i" | "3i" | "4i" | "5i" | "6i" | "7i" | "8i" | "9i" | "PW" | "GW" | "SW" | "LW" | "Putter")[];
+                };
+            };
+        };
+    };
+    save_club_set_me_club_set_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": ("Driver" | "3W" | "4W" | "5W" | "7W" | "9W" | "2H" | "3H" | "4H" | "5H" | "6H" | "7H" | "2i" | "3i" | "4i" | "5i" | "6i" | "7i" | "8i" | "9i" | "PW" | "GW" | "SW" | "LW" | "Putter")[];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -775,6 +871,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SavedHole"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_club_set_scorecards__scorecard_id__club_set_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scorecard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": ("Driver" | "3W" | "4W" | "5W" | "7W" | "9W" | "2H" | "3H" | "4H" | "5H" | "6H" | "7H" | "2i" | "3i" | "4i" | "5i" | "6i" | "7i" | "8i" | "9i" | "PW" | "GW" | "SW" | "LW" | "Putter")[];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -8,11 +8,13 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Numeric,
+    String,
     UniqueConstraint,
     false,
     func,
     true,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -24,9 +26,17 @@ from sqlalchemy.orm import (
 HolesPlayed = Literal["all", "front_9", "back_9"]
 """Which holes of its Course a Round is played on."""
 
+# fmt: off
 Club = Literal[
-    "Driver", "3W", "5W", "4H", "5i", "6i", "7i", "8i", "9i", "PW", "GW", "SW", "LW", "Putter"
+    "Driver", "3W", "4W", "5W", "7W", "9W",
+    "2H", "3H", "4H", "5H", "6H", "7H",
+    "2i", "3i", "4i", "5i", "6i", "7i", "8i", "9i",
+    "PW", "GW", "SW", "LW", "Putter",
 ]
+# fmt: on
+"""Every club that can be recorded, by type and then from longest to shortest."""
+STANDARD_CLUB_SET = "{Driver,3W,5W,4H,5i,6i,7i,8i,9i,PW,GW,SW,LW,Putter}"
+"""What a new user starts with, as Postgres writes a list."""
 StartingPosition = Literal["tee", "fairway", "rough", "bunker", "edge"]
 """Never the green, as putts are not recorded as Strokes."""
 StrokeResult = Literal["fairway", "rough", "bunker", "edge", "green", "hazard", "ob", "holed"]
@@ -46,6 +56,10 @@ class User(Base):
     """The same id Supabase gives the user."""
     name: Mapped[str]
     is_admin: Mapped[bool] = mapped_column(server_default=false())
+    club_set: Mapped[list[Club]] = mapped_column(
+        ARRAY(String(6)), server_default=STANDARD_CLUB_SET
+    )
+    """What each new Round begins with."""
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -151,6 +165,10 @@ class Scorecard(Base):
     round_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rounds.id"))
     player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     tee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tees.id"))
+    club_set: Mapped[list[Club]] = mapped_column(
+        ARRAY(String(6)), server_default=STANDARD_CLUB_SET
+    )
+    """For choosing from in this Round. Strokes can have a club that was removed from it."""
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """Holes can still be missing then, and can still be changed."""
 

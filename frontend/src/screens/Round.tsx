@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { Button, ErrorAlert } from '../ui/forms'
 import { Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
+import { RoundClubSet } from './ClubSet'
 import { isFinished, isRoundSynced } from './phoneRounds'
 import { strokeCount } from './holeRecord'
 import { RecordHole } from './RecordHole'
@@ -22,7 +23,7 @@ function OpenRound({
   part,
 }: {
   id: string
-  /** A hole number, `finish`, `delete`, or nothing for the Scorecard. */
+  /** A hole number, `clubs`, `finish`, `delete`, or nothing for the Scorecard. */
   part?: string
 }) {
   const navigate = useNavigate()
@@ -33,6 +34,7 @@ function OpenRound({
     record,
     undo,
     settle,
+    changeClubSet,
     finish,
     isGone,
     deleteScorecard,
@@ -53,7 +55,7 @@ function OpenRound({
     setJustCompleted(undefined)
     navigate(`/rounds/${id}`)
   }
-  const open = (part: number | 'finish' | 'delete') => {
+  const open = (part: number | 'clubs' | 'finish' | 'delete') => {
     setJustCompleted(undefined)
     navigate(`/rounds/${id}/${part}`)
   }
@@ -95,8 +97,21 @@ function OpenRound({
         holes={holes}
         alerts={alerts}
         onOpenHole={open}
+        onChangeClubs={() => open('clubs')}
         onFinish={() => open('finish')}
         onDelete={() => open('delete')}
+      />
+    )
+  }
+  if (part === 'clubs') {
+    return (
+      <RoundClubSet
+        saved={round.clubSet.names}
+        onSave={(clubs) => {
+          changeClubSet(clubs)
+          openScorecard()
+        }}
+        onCancel={openScorecard}
       />
     )
   }
@@ -132,6 +147,7 @@ function OpenRound({
       key={part}
       holes={holes}
       index={index}
+      clubSet={round.clubSet.names}
       justCompleted={holes.find((hole) => hole.number === justCompleted)}
       next={next}
       // There is room for one.

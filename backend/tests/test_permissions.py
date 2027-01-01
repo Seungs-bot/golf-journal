@@ -260,6 +260,7 @@ def test_who_can_see_and_change_a_scorecard_and_what_a_played_course_keeps(
     assert client.get(url, headers=player).json()["scorecard"] == {
         "id": round_["scorecard"]["id"],
         "is_finished": True,
+        "club_set": round_["scorecard"]["club_set"],
         "holes": [saved.json()],
     }
 
@@ -337,3 +338,77 @@ def test_who_can_see_and_change_a_scorecard_and_what_a_played_course_keeps(
     assert client.put(course_url, headers=admin, json=nine_white).status_code == 409
     assert client.delete(f"/scorecards/{others_scorecard}", headers=other).status_code == 204
     assert client.put(course_url, headers=admin, json=nine_white).status_code == 200
+
+
+def test_whose_club_set_a_round_uses_and_what_changing_it_leaves_alone(
+    client: TestClient, sign_in: Callable[..., dict[str, str]], example_park: dict[str, Any]
+) -> None:
+    player, other = sign_in(uuid.uuid4(), "Pat Player"), sign_in(uuid.uuid4(), "Oli Other")
+    woods, irons = ["Driver", "3W", "5W", "4H"], ["5i", "6i", "7i", "8i", "9i"]
+    standard = [*woods, *irons, "PW", "GW", "SW", "LW", "Putter"]
+
+    def saved_set(of: dict[str, str] = player) -> Any:
+        return client.get("/me/club-set", headers=of).json()
+
+    def start(**changes: Any) -> Any:
+        choices = {
+            "course_id": example_park["id"],
+            "tee_id": example_park["tees"][0]["id"],
+            "holes_played": "all",
+            "played_on": "2027-01-02",
+        }
+        response = client.post("/rounds", headers=player, json=choices | changes)
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    def club_set_of(round_: Any) -> Any:
+        return client.get(f"/rounds/{round_['id']}", headers=player).json()["scorecard"]["club_set"]
+
+    # A new user has the standard set until they save their own, which only changes theirs.
+    assert saved_set() == standard
+    assert client.get("/me/club-set").status_code == 401
+    before = start()
+    mine = ["Driver", "3W", "7W", "3i", "4i", *irons, "PW", "SW", "Putter"]
+    in_any_order = [*reversed(mine), "3i"]
+    saved = client.put("/me/club-set", headers=player, json=in_any_order)
+    assert (saved.status_code, saved_set()) == (204, mine)
+    assert saved_set(of=other) == standard
+
+    # A Round begins with the saved set, or with one adjusted for it. Neither changes the other.
+    usual = start()
+    assert usual["scorecard"]["club_set"] == mine
+    adjusted = start(club_set=["Putter", "7i", "2H"])
+    assert adjusted["scorecard"]["club_set"] == club_set_of(adjusted) == ["2H", "7i", "Putter"]
+    assert (saved_set(), club_set_of(before)) == (mine, standard)
+
+    # It can still be adjusted later. Strokes keep a club that was removed, and can arrive late.
+    scorecard = f"/scorecards/{usual['scorecard']['id']}"
+    strokes = [
+        {"club": club, "starting_position": start, "result": "rough"}
+        | {"penalty_strokes": 0, "forward_drop": False}
+        for club, start in [("3i", "tee"), ("7W", "rough")]
+    ]
+
+    def record(revision: int, count: int) -> Any:
+        hole = {"revision": revision, "strokes": strokes[:count]}
+        return client.put(f"{scorecard}/holes/1", headers=player, json=hole).json()["strokes"]
+
+    def change(clubs: list[str], by: dict[str, str] = player) -> int:
+        return client.put(f"{scorecard}/club-set", headers=by, json=clubs).status_code
+
+    assert record(1, 1) == strokes[:1]
+    assert change(["Driver", "Putter"], by=other) == 404
+    assert change(["Driver", "Putter"], by={}) == 401
+    assert club_set_of(usual) == mine
+    assert change(["Putter", "Driver"]) == 204
+    now = client.get(f"/rounds/{usual['id']}", headers=player).json()["scorecard"]
+    assert now["club_set"] == ["Driver", "Putter"]
+    assert now["holes"][0]["strokes"] == strokes[:1]
+    assert record(2, 2) == strokes
+    assert (saved_set(), club_set_of(adjusted)) == (mine, ["2H", "7i", "Putter"])
+
+    # The rules of golf allow 14 clubs.
+    for impossible in ([], [*standard, "3i"], ["Broom"]):
+        assert change(impossible) == 422
+        assert client.put("/me/club-set", headers=player, json=impossible).status_code == 422
+    assert (saved_set(), club_set_of(usual)) == (mine, ["Driver", "Putter"])

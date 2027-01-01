@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, refusalText, type Schemas } from '../api/client'
 import { useOnline } from '../api/useOnline'
+import { clubCount, clubSetProblem, type ClubName } from '../clubs'
 import { today } from '../dates'
 import { Button, ErrorAlert, SelectField } from '../ui/forms'
 import { Card, Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
+import { ChooseClubs } from './ClubSet'
 import { CourseList } from './CourseList'
 import { useCourse } from './useCourse'
 import { usePhoneRounds } from './usePhoneRounds'
+import { useSavedClubSet } from './useSavedClubSet'
 
 const NEEDS_SIGNAL =
   'You have no signal. Starting a Round needs signal. After that you can record without it.'
@@ -30,11 +33,12 @@ export function ChooseCourse() {
   )
 }
 
-/** The second step: which holes, and from which Tee. */
+/** The second step: which holes, from which Tee, and with which clubs. */
 export function StartRound() {
   const navigate = useNavigate()
   const { phone } = usePhoneRounds()
   const { loaded } = useCourse()
+  const clubSet = useSavedClubSet()
   const isOnline = useOnline()
   return (
     <Page title="Start a Round" onBack={() => navigate('/rounds/new')}>
@@ -48,6 +52,7 @@ export function StartRound() {
       {loaded.data && (
         <StartForm
           course={loaded.data}
+          savedClubs={clubSet.data}
           isOnline={isOnline}
           onStarted={(round) => {
             phone.add(round)
@@ -63,10 +68,13 @@ export function StartRound() {
 
 function StartForm({
   course,
+  savedClubs,
   isOnline,
   onStarted,
 }: {
   course: Schemas['SavedCourse']
+  /** `undefined` until they have loaded. The Round can start without, and then uses them too. */
+  savedClubs?: ClubName[]
   isOnline: boolean
   onStarted: (round: Schemas['SavedRound']) => void
 }) {
@@ -75,6 +83,8 @@ function StartForm({
   // The Tee decides the ratings, so it is never chosen silently when there are several.
   const [teeId, setTeeId] = useState(tees.length === 1 ? tees[0].id : '')
   const [teeMissing, setTeeMissing] = useState(false)
+  /** The clubs for this Round, once the user wants others than the saved ones. */
+  const [clubs, setClubs] = useState<ClubName[]>()
   const [starting, setStarting] = useState(false)
   const [failure, setFailure] = useState<string>()
 
@@ -90,6 +100,7 @@ function StartForm({
           tee_id: teeId,
           holes_played: holesPlayed,
           played_on: today(),
+          club_set: clubs,
         },
       })
       if (data) return onStarted(data)
@@ -141,8 +152,29 @@ function StartForm({
           ))}
         </SelectField>
       </Card>
+      {savedClubs && (
+        <Card title="Clubs for this Round">
+          {clubs ? (
+            <>
+              <p>Your saved Club Set stays the same.</p>
+              <ChooseClubs chosen={clubs} onChange={setClubs} />
+            </>
+          ) : (
+            <>
+              <p>
+                {clubCount(savedClubs)}: {savedClubs.join(', ')}
+              </p>
+              <Button onClick={() => setClubs(savedClubs)}>Change clubs</Button>
+            </>
+          )}
+        </Card>
+      )}
       {failure && <ErrorAlert>{failure}</ErrorAlert>}
-      <Button look="main" disabled={starting || !isOnline} onClick={start}>
+      <Button
+        look="main"
+        disabled={starting || !isOnline || Boolean(clubs && clubSetProblem(clubs))}
+        onClick={start}
+      >
         {starting ? 'Starting…' : 'Start'}
       </Button>
     </>

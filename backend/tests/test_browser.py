@@ -154,25 +154,41 @@ def test_playing_a_round(
         ]
         return scorecard
 
+    def offered_clubs() -> str:
+        keys = page.get_by_role("region", name="Club", exact=True).get_by_role("button")
+        return " ".join(keys.all_inner_texts())
+
     page.goto("/")
     # From here on the app opens without signal.
     ready = "navigator.serviceWorker.ready.then(() => true)"
     too_late = "new Promise(resolve => setTimeout(resolve, 10_000, false))"
     assert page.evaluate(f"Promise.race([{ready}, {too_late}])"), "the app is not on the phone"
 
-    def start_round() -> None:
+    # Pat carries a 3i instead of the standard LW. The rules of golf do not allow both.
+    tap("My Club Set", "3i")
+    expect(page.get_by_text("1 too many. The rules of golf allow 14.")).to_be_visible()
+    expect(page.get_by_role("button", name="Save")).to_be_disabled()
+    tap("LW", "Save")
+
+    def start_round(*changed_clubs: str) -> None:
         tap("Start a Round")
         browser_links.tap()
         page.get_by_label("Holes").select_option("Front 9")
         page.get_by_label(re.compile("^Tee")).select_option(course["tees"][1]["id"])
+        if changed_clubs:
+            tap("Change clubs", *changed_clubs)
         tap("Start")
 
-    start_round()
+    # Today the 7W replaces the GW.
+    start_round("GW", "7W")
 
     # Two taps for each Stroke, and two for all the putts.
+    # Only the clubs Pat has today are offered, and the likely ones come first.
     expect_hole("Hole 1, par 4", "–", "Ball on: Tee")
+    assert offered_clubs() == "Driver 3W 5W 7W 4H 3i 5i 6i 7i 8i 9i PW SW Putter"
     tap("Driver", "Fairway")
     expect_hole("Hole 1, par 4", "1", "Ball on: Fairway")
+    assert offered_clubs() == "3i 5i 6i 7i 8i 9i PW SW 4H 3W 5W 7W Putter Driver"
     tap("7i", "Green", "Medium 2-8m", "2")
 
     # OB is replayed from the same place. The ball is dropped after a hazard. Then a 3-putt.
@@ -187,9 +203,13 @@ def test_playing_a_round(
 
     # The forward drop, then holed from off the green. A penalty can still be added, and undone.
     expect_hole("Hole 3, par 3", "–")
+    assert offered_clubs().startswith("3i 5i 6i 7i 8i 9i PW"), "no driver on a par 3"
     tap("8i", "OB / lost", "Forward drop: +2")
     expect_hole("Hole 3, par 3", "3", "Ball on: Fairway")
-    tap("SW", "Edge of green", "Putter", "Holed")
+    tap("SW", "Edge of green")
+    expect_hole("Hole 3, par 3", "4", "Ball on: Edge of green")
+    assert offered_clubs().startswith("Putter SW PW 9i 8i")
+    tap("Putter", "Holed")
     expect_hole("Hole 4, par 4", "–")
     tap("+1 penalty, hole 3", "Undo, hole 3")
     expect_hole("Hole 3, par 3", "5")
@@ -263,15 +283,21 @@ def test_playing_a_round(
     saves.wait()
     page.reload()
     expect_hole("Hole 5, par 4", "2", "Ball on: Bunker")
+    assert offered_clubs().startswith("SW PW 9i 8i")
     tap("Driver › Rough", "3W", "Fairway")
     tap("SW", "Green", "+1 penalty", "Long over 8m", "4+", "5")
 
     # Without signal Pat changes hole 6 several times, and the other phone saves it meanwhile.
     # That one stays and Pat is told. What was recorded here can be brought back.
+    # Pat also loses the 5i, and replaces it with a borrowed 4i.
     expect_hole("Hole 6, par 4", "–")
     saves.wait()
     page.context.set_offline(True)
-    tap("Driver", "Rough", "5i", "Bunker", "Scorecard", "Record hole 7")
+    tap("Driver", "Rough", "5i", "Bunker", "Scorecard", "Change clubs", "5i", "4i", "Save")
+    expect(page.get_by_role("button", name="Change clubs")).to_be_visible()
+    page.reload()
+    tap("Record hole 7")
+    assert offered_clubs().startswith("3i 4i 6i 7i 8i 9i PW"), "another par 3"
     headers = sign_in(PAT, "Pat Player")
     scorecard_url = f"/scorecards/{saved_scorecard()['id']}"
     elsewhere = {"stroke_count": 5, "revision": 1, "based_on": 0}
@@ -286,7 +312,13 @@ def test_playing_a_round(
     expect_hole("Hole 7, par 3", "–")
     tap("Scorecard", "Continue hole 6, 2 so far")
     expect_hole("Hole 6, par 4", "2", "Ball on: Bunker")
-    tap("Count only", "5")
+    # The Stroke with the lost 5i stays, and can still be corrected.
+    assert "5i" not in offered_clubs()
+    tap("5i › Bunker")
+    expect(page.get_by_role("button", name="5i", exact=True)).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    tap("Done", "Count only", "5")
 
     expect_hole("Hole 7, par 3", "–")
     saves.wait()
@@ -298,6 +330,12 @@ def test_playing_a_round(
         page.reload()
     tap("Back")
     expect(browser_links).to_contain_text("6 of 9 holes, 39 strokes")
+
+    # Changes for this Round did not change what the next one begins with.
+    usual = "Driver 3W 5W 4H 3i 5i 6i 7i 8i 9i PW GW SW Putter"
+    assert " ".join(client.get("/me/club-set", headers=headers).json()) == usual
+    today = "Driver 3W 5W 7W 4H 3i 4i 6i 7i 8i 9i PW SW Putter"
+    assert " ".join(saved_scorecard()["club_set"]) == today
 
     # What the statistics will be worked out from.
     holes = saved_scorecard()["holes"]
@@ -377,6 +415,7 @@ def test_playing_a_round(
     # A hole that the server refuses says so until it is corrected.
     start_round()
     expect_hole("Hole 1, par 4", "–")
+    assert offered_clubs() == usual
     tap("Driver", "Rough", *["+1 penalty"] * 21)
     expect(page.get_by_role("alert")).to_contain_text("Hole 1 cannot be saved like this.")
     tap("Undo")

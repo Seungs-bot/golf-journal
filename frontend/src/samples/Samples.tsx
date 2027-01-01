@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { CLUBS } from '../clubs'
+import { clubsFor, FIRST_CLUB_SET } from '../clubs'
+import { ChooseClubs } from '../screens/ClubSet'
 import {
   ClubKeys,
   EntryScreen,
@@ -28,6 +29,7 @@ const SCREENS = {
   '#count': CountSample,
   '#list': ListSample,
   '#form': FormSample,
+  '#clubs': ClubSetSample,
   '#details': DetailsSample,
   '#confirm': ConfirmSample,
   '#loading': LoadingSample,
@@ -59,6 +61,7 @@ function Index() {
         <ListItem title="Stroke count entry" onClick={open('#count')} />
         <ListItem title="List" onClick={open('#list')} />
         <ListItem title="Form" onClick={open('#form')} />
+        <ListItem title="Club Set" onClick={open('#clubs')} />
         <ListItem title="Details" onClick={open('#details')} />
         <ListItem title="Confirm" onClick={open('#confirm')} />
         <ListItem title="Loading" onClick={open('#loading')} />
@@ -120,7 +123,7 @@ function StrokeSample() {
         Hole 13 changed elsewhere: 5 strokes. Yours: 4.
       </ErrorAlert>
       <ClubKeys
-        clubs={CLUBS}
+        clubs={clubsFor(FIRST_CLUB_SET, 'edge', 4)}
         selected={corrected ? 'Driver' : club}
         onSelect={setClub}
       />
@@ -294,6 +297,18 @@ function FormSample() {
       <Button look="main">Save</Button>
       <Button onClick={open('#list')}>Cancel</Button>
       <Button disabled>Not available yet</Button>
+    </Page>
+  )
+}
+
+function ClubSetSample() {
+  const [clubs, setClubs] = useState(FIRST_CLUB_SET)
+  return (
+    <Page title="My Club Set" onBack={open('')}>
+      <Card>
+        <ChooseClubs chosen={clubs} onChange={setClubs} />
+      </Card>
+      <Button look="main">Save</Button>
     </Page>
   )
 }

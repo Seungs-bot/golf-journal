@@ -6,6 +6,7 @@ import { Page } from './layout'
 export function ConfirmPage({
   title,
   action,
+  disabled,
   onConfirm,
   onCancel,
   children,
@@ -13,6 +14,8 @@ export function ConfirmPage({
   title: string
   /** What the main button says, such as "Delete for good". */
   action: string
+  /** It is not possible yet, for a reason the page shows. */
+  disabled?: boolean
   /**
    * Does it and leaves this page. Returns whether it worked, or throws if no answer came.
    * It can be tried again after either. Returns nothing if it always works.
@@ -45,7 +48,7 @@ export function ConfirmPage({
     <Page title={title} onBack={working ? undefined : onCancel}>
       {children}
       {failure && <ErrorAlert>{failure}</ErrorAlert>}
-      <Button look="main" disabled={working} onClick={confirm}>
+      <Button look="main" disabled={working || disabled} onClick={confirm}>
         {action}
       </Button>
       <Button disabled={working} onClick={onCancel}>

@@ -4,6 +4,7 @@ import { api } from './api/client'
 import { useLoaded } from './api/useLoaded'
 import { rememberedMe, rememberMe, signInWithGoogle, useUserId } from './auth'
 import { Admins } from './screens/Admins'
+import { MyClubSet } from './screens/ClubSet'
 import { AddCourse, Course, EditCourse } from './screens/Course'
 import { Courses } from './screens/Courses'
 import { Home } from './screens/Home'
@@ -87,6 +88,7 @@ function Screens({ userId }: { userId: string }) {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home me={me} />} />
+        <Route path="/club-set" element={<MyClubSet />} />
         <Route path="/courses" element={<Courses isAdmin={me.is_admin} />} />
         <Route path="/courses/:id" element={<Course isAdmin={me.is_admin} />} />
         <Route path="/rounds/new" element={<ChooseCourse />} />

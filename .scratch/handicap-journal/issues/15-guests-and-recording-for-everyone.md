@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-**Note:** If ticket 10 is done, recording for several Players must also work offline.
+**Note:** If ticket 10 is done, recording for several Players must also work offline. Since ticket 08, a Scorecard saved without a Club Set gets the standard one from the database.
 
 - [ ] Guests can be added by name when starting a Round, up to 4 Players in total
 - [ ] Each Player has their own Tee; a Guest starts with the standard Club Set, which can be adjusted

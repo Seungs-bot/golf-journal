@@ -1,4 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
+import { ClubPicture, type ClubType } from './ClubPicture'
 import './ui.css'
 
 /**
@@ -51,6 +52,47 @@ export function SelectField({
     <LabelledField label={label} error={error}>
       {(attributes) => <select {...select} {...attributes} />}
     </LabelledField>
+  )
+}
+
+/** Keys that stay selected, to choose any number of clubs. For use in a Card. */
+export function ClubSetField<Name extends string>({
+  label,
+  clubs,
+  chosen,
+  onToggle,
+  error,
+}: FieldProps & {
+  /** All there are to choose from. */
+  clubs: { name: Name; type: ClubType }[]
+  chosen: Name[]
+  onToggle: (name: Name) => void
+}) {
+  const id = useId()
+  return (
+    <div className="field" role="group" aria-labelledby={id}>
+      <p id={id}>{label}</p>
+      {/* Above the keys, as the last ones can be below the edge of the screen. */}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="club-set">
+        {clubs.map(({ name, type }) => (
+          <button
+            type="button"
+            key={name}
+            className={`key key-club ${name.length > 3 ? 'long-name' : ''}`}
+            aria-pressed={chosen.includes(name)}
+            onClick={() => onToggle(name)}
+          >
+            <ClubPicture type={type} />
+            <span>{name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { CLUBS } from '../clubs'
+import { clubsFor, type ClubName } from '../clubs'
 import {
   ClubKeys,
   EntryScreen,
@@ -62,6 +62,7 @@ interface ScreenProps {
 export function RecordHole({
   holes,
   index,
+  clubSet,
   next,
   justCompleted,
   alert,
@@ -73,6 +74,8 @@ export function RecordHole({
 }: {
   holes: Hole[]
   index: number
+  /** The clubs the Player has in this Round. */
+  clubSet: ClubName[]
   /** The hole to record after this one. */
   next?: Hole
   /** The hole that was completed just before this one opened. */
@@ -184,6 +187,8 @@ export function RecordHole({
         trail={trail}
         record={record}
         index={panel.index}
+        par={hole.par}
+        clubSet={clubSet}
         onAdjust={(changed) => onRecord(number, changed)}
         onSave={save}
         onSaveAndAskDrop={(changed) => {
@@ -270,13 +275,19 @@ export function RecordHole({
         </Card>
       )
     }
+    // Never so here, as each has its own keys above.
+    if (!ball || ball === 'green') return null
     return (
       <>
-        <ClubKeys clubs={CLUBS} selected={club} onSelect={setClub} />
+        <ClubKeys
+          clubs={clubsFor(clubSet, ball, hole.par)}
+          selected={club}
+          onSelect={setClub}
+        />
         <StrokeResultKeys
           disabled={!club}
           onSelect={(result) => {
-            if (!club || !ball || ball === 'green') return
+            if (!club) return
             save(addStroke(record, { club, starting_position: ball, result }))
           }}
         />
@@ -428,6 +439,8 @@ function CorrectStroke({
   trail,
   record,
   index,
+  par,
+  clubSet,
   onAdjust,
   onSave,
   onSaveAndAskDrop,
@@ -439,6 +452,8 @@ function CorrectStroke({
   trail: ReactNode
   record: HoleRecord
   index: number
+  par: number
+  clubSet: ClubName[]
   /** Saves a change and stays here. */
   onAdjust: (changed: HoleRecord) => void
   /** Saves a change and closes the correction. */
@@ -494,7 +509,8 @@ function CorrectStroke({
     >
       {alert}
       <ClubKeys
-        clubs={CLUBS}
+        // The one recorded may have been removed from the Club Set since.
+        clubs={clubsFor([...clubSet, stroke.club], stroke.starting_position, par)}
         selected={stroke.club}
         onSelect={(club) => onAdjust(changeClub(record, index, club))}
       />

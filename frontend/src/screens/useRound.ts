@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useLoaded } from '../api/useLoaded'
+import type { ClubName } from '../clubs'
 import {
   isComplete,
   isEmpty,
@@ -60,6 +61,7 @@ export function useRound(id: string) {
     isGone: gone.includes(id),
     /** Whether closing the app would lose what has not synced. */
     storageFailed,
+    changeClubSet: (clubs: ClubName[]) => phone.changeClubSet(id, clubs),
     finish: () => phone.finish(id),
     deleteScorecard: () => phone.deleteScorecard(id),
     record: (number: number, record: HoleRecord) =>
