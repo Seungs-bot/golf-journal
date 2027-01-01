@@ -1,0 +1,19 @@
+# 10: Offline recording
+
+**Spec:** [Handicap Journal](../spec.md)
+
+**What to build:** A golfer keeps recording without signal, and nothing is lost.
+
+**Blocked by:** 09 (Finish, edit and delete a Scorecard)
+
+**Status:** ready-for-agent
+
+- [ ] The app can be installed on a phone's home screen, and an open Round loads without signal
+- [ ] Every tap is saved on the phone first and survives closing the app
+- [ ] Holes sync when signal returns or the app is opened
+- [ ] Holes not yet synced are clearly marked
+- [ ] Finishing while offline is allowed, and completes once everything has synced
+- [ ] An expired login does not lose unsent holes
+- [ ] Starting a Round without signal shows a clear message
+- [ ] The API sync scenario is started, covering offline holes, resends and out-of-order arrival
+- [ ] The browser test also loses signal mid-Round, reloads and recovers
