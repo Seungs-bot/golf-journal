@@ -13,6 +13,8 @@ interface Hole {
   number: number
   par: number
   strokes?: number
+  /** Why the last change to it was not saved. */
+  problem?: string
 }
 
 /** How long to wait for an answer. Signal on a course can be too weak to fail outright. */
@@ -20,8 +22,13 @@ const SAVE_TIMEOUT_MS = 15_000
 
 /** A Round: its Scorecard, or one hole of it if the address has a hole number. */
 export function Round() {
+  const { id = '', hole } = useParams()
+  // The key keeps what is recorded in one Round out of the next.
+  return <OpenRound key={id} id={id} openNumber={hole} />
+}
+
+function OpenRound({ id, openNumber }: { id: string; openNumber?: string }) {
   const navigate = useNavigate()
-  const { id = '', hole: openNumber } = useParams()
   const { loaded, holes, saveHole } = useRound(id)
   const round = loaded.data
 
@@ -62,6 +69,10 @@ function useRound(id: string) {
   const [changes, setChanges] = useState<Record<number, Schemas['SavedHole']>>({})
   /** The last revision sent for each hole, whether or not it arrived. */
   const sent = useRef<Record<number, number>>({})
+  /** Why holes were not saved, by number. Kept here, as the user may have left the hole. */
+  const [problems, setProblems] = useState<Record<number, string | undefined>>(
+    {},
+  )
 
   const savedHole = (number: number) =>
     changes[number] ??
@@ -71,17 +82,22 @@ function useRound(id: string) {
     number,
     par,
     strokes: savedHole(number)?.stroke_count,
+    problem: problems[number],
   }))
 
-  /** Returns what went wrong, if anything. */
-  const saveHole = async (
-    number: number,
-    strokes: number,
-  ): Promise<string | undefined> => {
+  /** Returns whether it was saved. If not, the hole then has a `problem`. */
+  const saveHole = async (number: number, strokes: number): Promise<boolean> => {
     // A hole that seemed to fail may still arrive, so its revision is never used again.
     const revision =
       Math.max(savedHole(number)?.revision ?? 0, sent.current[number] ?? 0) + 1
     sent.current[number] = revision
+    const report = (problem?: string) => {
+      // The user may have changed the hole again meanwhile, and that change reports for itself.
+      if (sent.current[number] === revision) {
+        setProblems((problems) => ({ ...problems, [number]: problem }))
+      }
+    }
+    report(undefined)
     try {
       const { data } = await api.PUT(
         '/scorecards/{scorecard_id}/holes/{number}',
@@ -92,15 +108,25 @@ function useRound(id: string) {
         },
       )
       if (data) {
-        setChanges((changes) => ({ ...changes, [number]: data }))
-        return data.stroke_count === strokes
-          ? undefined
-          : `This hole was already changed to ${data.stroke_count} elsewhere. Tap the number again to replace that.`
+        setChanges((changes) =>
+          // Answers can arrive out of order too.
+          (changes[number]?.revision ?? 0) > data.revision
+            ? changes
+            : { ...changes, [number]: data },
+        )
+        if (data.stroke_count === strokes) return true
+        report(
+          `Hole ${number} was already changed to ${data.stroke_count} elsewhere. To replace that, record it again.`,
+        )
+        return false
       }
     } catch {
       // Reported below, like any other failure.
     }
-    return 'Not saved. Check your signal, then tap the number again.'
+    report(
+      `Hole ${number} is not saved. Check your signal, then record it again.`,
+    )
+    return false
   }
 
   return { loaded, holes, saveHole }
@@ -161,6 +187,10 @@ function Scorecard({
           Record hole {next.number}
         </Button>
       )}
+      {holes.map(
+        ({ number, problem }) =>
+          problem && <ErrorAlert key={number}>{problem}</ErrorAlert>,
+      )}
       <Card title={longScore(holes)}>
         <Table columns={['Hole', 'Par', 'Strokes']}>
           {holes.map(({ number, par, strokes }) => (
@@ -194,13 +224,13 @@ function HoleEntry({
 }: {
   holes: Hole[]
   index: number
-  save: (strokes: number) => Promise<string | undefined>
+  /** Returns whether it was saved. */
+  save: (strokes: number) => Promise<boolean>
   onOpenHole: (number: number) => void
   onOpenScorecard: () => void
 }) {
   const [saving, setSaving] = useState(false)
-  const [problem, setProblem] = useState<string>()
-  const { number, par, strokes } = holes[index]
+  const { number, par, strokes, problem } = holes[index]
   const previous = holes[index - 1]
   const following = holes[index + 1]
   const open = useRef(false)
@@ -211,15 +241,13 @@ function HoleEntry({
     }
   }, [])
 
-  const select = async (strokes: number) => {
+  const select = async (chosen: number) => {
     setSaving(true)
-    setProblem(undefined)
-    const problem = await save(strokes)
+    const saved = await save(chosen)
     // The user may have gone elsewhere meanwhile, and must not be pulled back.
     if (!open.current) return
     setSaving(false)
-    setProblem(problem)
-    if (problem) return
+    if (!saved) return
     const next = holes
       .slice(index + 1)
       .find((hole) => hole.strokes === undefined)

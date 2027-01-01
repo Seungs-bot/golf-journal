@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Schemas } from '../api/client'
+import { refusalText, type Schemas } from '../api/client'
 import { Button, ErrorAlert, Field, SelectField } from '../ui/forms'
 import { Card, Table, TableRow } from '../ui/layout'
 
@@ -59,17 +59,18 @@ export function CourseForm({
     try {
       const { data, error } = await save(toDetails(draft))
       if (data) return onSaved(data)
-      const detail: Schemas['ValidationError'][] | string | undefined =
-        error?.detail
-      if (Array.isArray(detail)) {
+      if (Array.isArray(error?.detail)) {
         setProblems(
           Object.fromEntries(
-            detail.map(({ loc, msg }) => [loc.slice(1).join('.'), msg]),
+            error.detail.map(({ loc, msg }) => [loc.slice(1).join('.'), msg]),
           ),
         )
       } else {
-        // Other refusals are text, such as that only an Admin can do this.
-        setFailure(detail ?? 'The Course could not be saved. Please try again.')
+        // Such as that only an Admin can do this.
+        setFailure(
+          refusalText(error) ??
+            'The Course could not be saved. Please try again.',
+        )
       }
     } catch {
       // No answer came, so it may have been saved. Adding it again would make a second Course.

@@ -112,6 +112,17 @@ class Round(Base):
 
     course_version: Mapped[CourseVersion] = relationship()
 
+    @property
+    def holes(self) -> list[CourseHole]:
+        """Those being played, in order."""
+        match self.holes_played:
+            case "all":
+                return self.course_version.holes
+            case "front_9":
+                return self.course_version.holes[:9]
+            case "back_9":
+                return self.course_version.holes[9:]
+
 
 class Scorecard(Base):
     __tablename__ = "scorecards"

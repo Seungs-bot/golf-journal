@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, type Schemas } from '../api/client'
+import { api, refusalText, type Schemas } from '../api/client'
 import { today } from '../dates'
 import { Button, ErrorAlert, SelectField } from '../ui/forms'
 import { Card, Page } from '../ui/layout'
@@ -69,12 +69,9 @@ function StartForm({
         },
       })
       if (data) return onStarted(data)
-      const detail: Schemas['ValidationError'][] | string | undefined =
-        error?.detail
       setFailure(
-        typeof detail === 'string'
-          ? detail
-          : 'The Round could not be started. Please try again.',
+        refusalText(error) ??
+          'The Round could not be started. Please try again.',
       )
     } catch {
       // No answer came, so it may have started. Starting again would make a second Round.

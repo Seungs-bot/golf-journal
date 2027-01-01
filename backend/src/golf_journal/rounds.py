@@ -14,7 +14,6 @@ from golf_journal.courses import HoleDetails, SavedTee, current_version
 from golf_journal.database import DatabaseSession
 from golf_journal.models import (
     Course,
-    CourseHole,
     CourseVersion,
     HolesPlayed,
     Round,
@@ -79,10 +78,7 @@ class SavedRound(BaseModel):
             course_name=round_.course_version.name,
             played_on=round_.played_on,
             tee=SavedTee.model_validate(scorecard.tee),
-            holes=[
-                NumberedHole.model_validate(hole)
-                for hole in _holes_of(round_.course_version, round_.holes_played)
-            ],
+            holes=[NumberedHole.model_validate(hole) for hole in round_.holes],
             scorecard=SavedScorecard.model_validate(scorecard),
         )
 
@@ -175,8 +171,7 @@ def save_hole(
     So a hole can be sent twice, or arrive after a later change to it, without harm.
     """
     scorecard = _own_scorecard(session, scorecard_id, user)
-    round_ = scorecard.round
-    if number not in (hole.number for hole in _holes_of(round_.course_version, round_.holes_played)):
+    if number not in (played.number for played in scorecard.round.holes):
         raise HTTPException(404, "This hole is not part of the Round.")
     sent = insert(ScorecardHole).values(
         scorecard_id=scorecard.id, number=number, **hole.model_dump()
@@ -198,13 +193,3 @@ def _own_scorecard(session: DatabaseSession, scorecard_id: uuid.UUID, user: User
     if scorecard is None or scorecard.player_id != user.id:
         raise HTTPException(404, "This Scorecard does not exist.")
     return scorecard
-
-
-def _holes_of(version: CourseVersion, holes_played: HolesPlayed) -> list[CourseHole]:
-    match holes_played:
-        case "all":
-            return version.holes
-        case "front_9":
-            return version.holes[:9]
-        case "back_9":
-            return version.holes[9:]

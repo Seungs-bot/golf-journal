@@ -22,7 +22,7 @@
 
 - Checked: the API permissions scenario, the start of the sync scenario, and the whole flow in desktop Chrome at 360 x 600 against a temporary database and a stand-in login service. That run included a lost answer, a change from a second phone, leaving during a slow save, and coming back in a new window. Not checked: a real phone or the live database.
 - **Played Tees (left open by ticket 04):** a Tee that has been played cannot be removed from its Course version, and the number of holes of a played version cannot change. The API refuses the edit and says why. Until ticket 19 adds Course Changes, a Tee that no longer exists therefore stays on the list once played.
-- Holes are saved one at a time while the user waits, usually well under a second. If a save fails, the user stays on the hole and is asked to tap the number again. Keeping unsent holes on the phone is ticket 10.
+- Holes are saved one at a time while the user waits, usually well under a second. If a save fails, the hole and the Scorecard both say so until it is recorded again, or until the user leaves the Round. Keeping unsent holes on the phone is ticket 10.
 - A revision the server already has, or an older one, is ignored, and the answer says what is saved. So if two phones of the same Player change a hole, the first to arrive stays and the other phone is told.
 - Limits chosen here, not in the requirements: 1 to 30 strokes on a hole.
 - A saved hole can be changed but not emptied again. Undo is in ticket 07.

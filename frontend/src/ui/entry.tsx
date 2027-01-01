@@ -215,7 +215,8 @@ export function ExactPuttsKeys({
   )
 }
 
-const MOST_COMMON_COUNTS = 11
+/** The last one that takes a single tap. */
+const HIGHEST_COMMON_COUNT = 11
 /** The API accepts no more than this. */
 const HIGHEST_COUNT = 30
 
@@ -230,9 +231,9 @@ export function StrokeCountKeys({
   disabled: boolean
   onSelect: (strokes: number) => void
 }) {
-  const [high, setHigh] = useState((selected ?? 0) > MOST_COMMON_COUNTS)
-  const first = high ? MOST_COMMON_COUNTS + 1 : 1
-  const last = high ? HIGHEST_COUNT : MOST_COMMON_COUNTS
+  const [high, setHigh] = useState((selected ?? 0) > HIGHEST_COMMON_COUNT)
+  const first = high ? HIGHEST_COMMON_COUNT + 1 : 1
+  const last = high ? HIGHEST_COUNT : HIGHEST_COMMON_COUNT
   return (
     <KeyGroup title="How many strokes?" columns={high ? 5 : 4} height={1}>
       {Array.from({ length: last - first + 1 }, (_, i) => first + i).map(
@@ -249,7 +250,7 @@ export function StrokeCountKeys({
       )}
       <NumberKey disabled={disabled} onClick={() => setHigh(!high)}>
         <small>
-          {high ? `1-${MOST_COMMON_COUNTS}` : `${MOST_COMMON_COUNTS + 1}+`}
+          {high ? `1-${HIGHEST_COMMON_COUNT}` : `${HIGHEST_COMMON_COUNT + 1}+`}
         </small>
       </NumberKey>
     </KeyGroup>

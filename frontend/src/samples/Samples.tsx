@@ -154,7 +154,7 @@ function CountSample() {
       }
     >
       <ErrorAlert>
-        Not saved. Check your signal, then tap the number again.
+        Hole 14 is not saved. Check your signal, then record it again.
       </ErrorAlert>
       <StrokeCountKeys
         selected={strokes}

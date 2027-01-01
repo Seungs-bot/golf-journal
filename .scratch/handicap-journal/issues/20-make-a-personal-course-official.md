@@ -8,6 +8,8 @@
 
 **Status:** ready-for-agent
 
+**Note:** Since ticket 06, a Scorecard's pars and stroke indexes are read from its Round's Course version, which is always the version its Tee belongs to. Once a Scorecard can move, read them from its Tee's version instead, as the technical plan says.
+
 - [ ] An Admin can review a shared Personal Course and copy it into the official list
 - [ ] Missing details must be filled in first
 - [ ] The owner keeps their Personal Course unchanged
