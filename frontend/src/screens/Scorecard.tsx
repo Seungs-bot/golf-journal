@@ -5,7 +5,7 @@ import { formatDate } from '../dates'
 import { ConfirmPage } from '../ui/ConfirmPage'
 import { Button } from '../ui/forms'
 import { Card, Page, Table, TableRow } from '../ui/layout'
-import { longScore, missingHoles } from './score'
+import { holeCount, longScore, missingHoles, missingHolesText } from './score'
 import type { Hole } from './useRound'
 
 type SavedRound = Schemas['SavedRound']
@@ -35,7 +35,7 @@ export function Scorecard({
   onDelete: () => void
 }) {
   const navigate = useNavigate()
-  const missing = holes.filter((hole) => !hole.isComplete)
+  const missing = missingHoles(holes)
   const next = isFinished ? undefined : missing[0]
   return (
     <Page title={round.course_name} onBack={() => navigate('/')}>
@@ -44,7 +44,7 @@ export function Scorecard({
         <p>
           {missing.length === 0
             ? 'Finished'
-            : `Finished with ${missing.length} ${missing.length === 1 ? 'hole' : 'holes'} missing, so it does not count towards handicaps. You can still add them.`}
+            : `Finished with ${holeCount(missing.length)} missing, so it does not count towards handicaps. You can still add them.`}
         </p>
       )}
       {next && (
@@ -67,32 +67,36 @@ export function Scorecard({
 /** The summary before finishing. Finishing is allowed with holes missing. */
 export function FinishScorecard({
   holes,
-  hasUnsaved,
+  isSaving,
+  hasFailed,
   alerts,
   onOpenHole,
   onConfirm,
   onCancel,
 }: {
   holes: Hole[]
-  /** Some holes could not be saved, which `alerts` say. They have to be first. */
-  hasUnsaved: boolean
+  /** A hole is still on its way. Finishing waits, as the user may leave straight after. */
+  isSaving: boolean
+  /** A hole could not be saved, which `alerts` say. It has to be saved first. */
+  hasFailed: boolean
   alerts: ReactNode
   onOpenHole: (number: number) => void
   onConfirm: () => Promise<boolean>
   onCancel: () => void
 }) {
-  const missing = missingHoles(holes)
+  const missingText = missingHolesText(holes)
+  const action = missingText ? 'Finish with holes missing' : 'Finish'
   return (
     <ConfirmPage
       title="Finish Scorecard"
-      action={missing ? 'Finish with holes missing' : 'Finish'}
-      disabled={hasUnsaved}
+      action={isSaving ? 'Saving…' : action}
+      disabled={isSaving || hasFailed}
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
       <p>
-        {missing
-          ? `${missing} A Scorecard with holes missing does not count towards handicaps.`
+        {missingText
+          ? `${missingText} A Scorecard with holes missing does not count towards handicaps.`
           : 'Every hole is complete.'}{' '}
         You can still change it after finishing.
       </p>

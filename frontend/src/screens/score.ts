@@ -23,14 +23,22 @@ export function shortScore(holes: Hole[]): string {
   return `: ${total} (${difference})`
 }
 
+/** Such as "1 hole" or "9 holes". */
+export const holeCount = (count: number) =>
+  `${count} ${count === 1 ? 'hole' : 'holes'}`
+
+/** Those not complete, even if partly recorded. */
+export const missingHoles = (holes: Hole[]) =>
+  holes.filter((hole) => !hole.isComplete)
+
 /** Such as "2 holes are missing: 7 and 9." Empty if every hole is complete. */
-export function missingHoles(holes: Hole[]): string {
-  const missing = holes.filter((hole) => !hole.isComplete)
+export function missingHolesText(holes: Hole[]): string {
+  const missing = missingHoles(holes)
   const numbers = missing.map((hole) => String(hole.number))
   if (missing.length === 0) return ''
   if (missing.length === 1) return `Hole ${numbers[0]} is missing.`
   const list = new Intl.ListFormat('en-GB').format(numbers)
-  return `${missing.length} holes are missing: ${list}.`
+  return `${holeCount(missing.length)} are missing: ${list}.`
 }
 
 export function longScore(holes: Hole[]): string {
@@ -42,5 +50,5 @@ export function longScore(holes: Hole[]): string {
       : againstPar < 0
         ? `${-againstPar} under par`
         : 'level with par'
-  return `${total} ${total === 1 ? 'stroke' : 'strokes'}, ${difference} after ${completed} ${completed === 1 ? 'hole' : 'holes'}`
+  return `${total} ${total === 1 ? 'stroke' : 'strokes'}, ${difference} after ${holeCount(completed)}`
 }

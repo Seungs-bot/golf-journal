@@ -255,8 +255,13 @@ def test_playing_a_round(
     browser_links = page.get_by_role("button", name=re.compile("Browser Links"))
     expect(page.get_by_text("History:")).to_be_hidden()
     browser_links.tap()
-    tap("Finish")
+    # A hole is still on its way, so finishing waits for it.
+    page.route("**/holes/4", on_their_way.append)
+    tap("Change hole 4, 7 recorded", "7", "Scorecard", "Finish")
     expect(page.get_by_role("heading", level=1)).to_have_text("Finish Scorecard")
+    expect(page.get_by_role("button", name="Saving…")).to_be_disabled()
+    on_their_way.pop().continue_()
+    page.unroute("**/holes/4")
     expect(page.get_by_text("3 holes are missing: 7, 8 and 9.")).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("^Record hole"))).to_have_count(3)
     tap("Finish with holes missing")
@@ -279,7 +284,14 @@ def test_playing_a_round(
     tap("Delete Scorecard", "Cancel")
     expect(page.get_by_role("heading", name=corrected)).to_be_visible()
     assert len(client.get("/rounds", headers=headers).json()) == 1
+    page.route("**/scorecards/*", on_their_way.append)
     tap("Delete Scorecard", "Delete for good")
+    # It is too late to cancel.
+    expect(page.get_by_role("button", name="Cancel")).to_be_disabled()
+    on_their_way.pop().continue_()
+    page.unroute("**/scorecards/*")
+    expect(page.get_by_role("button", name="Start a Round")).to_be_visible()
+    page.go_back()
     expect(page.get_by_role("button", name="Start a Round")).to_be_visible()
     expect(browser_links).to_have_count(0)
     assert client.get("/rounds", headers=headers).json() == []

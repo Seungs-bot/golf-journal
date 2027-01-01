@@ -5,6 +5,7 @@ import { formatDate } from '../dates'
 import { Button } from '../ui/forms'
 import { Card, List, ListItem, Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
+import { holeCount } from './score'
 import { SignOut } from './SignOut'
 
 const loadRounds = () => api.GET('/rounds')
@@ -22,7 +23,7 @@ export function Home({ me }: { me: Schemas['Me'] }) {
       </Button>
       <LoadStatus loaded={loaded} failure="Your Rounds could not be loaded." />
       <Rounds title="Still open:" rounds={open} describe={progress} />
-      <Rounds title="History:" rounds={finished} describe={outcome} />
+      <Rounds title="History:" rounds={finished} describe={finalScore} />
       {rounds.length > 0 && <p>More:</p>}
       <List>
         <ListItem title="Courses" onClick={() => navigate('/courses')} />
@@ -72,12 +73,12 @@ const progress = (round: RoundSummary) =>
     ? 'no holes completed yet'
     : `${round.holes_completed} of ${round.hole_count} holes, ${round.stroke_count} strokes`
 
-function outcome(round: RoundSummary): string {
+function finalScore(round: RoundSummary): string {
   const missing = round.hole_count - round.holes_completed
   if (missing === round.hole_count) return 'all holes missing'
   const holes =
     missing === 0
-      ? `${round.hole_count} holes`
-      : `${missing} ${missing === 1 ? 'hole' : 'holes'} missing`
+      ? holeCount(round.hole_count)
+      : `${holeCount(missing)} missing`
   return `${round.stroke_count} strokes, ${holes}`
 }

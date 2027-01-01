@@ -30,16 +30,17 @@ function OpenRound({
     undo,
     problems,
     resolve,
+    isSaving,
     isFinished,
     finish,
-    isDeleted,
+    isGone,
     deleteScorecard,
   } = useRound(id)
   /** The hole whose completion led to the open one. */
   const [justCompleted, setJustCompleted] = useState<number>()
   const round = loaded.data
 
-  if (isDeleted) return <Navigate to="/" replace />
+  if (isGone) return <Navigate to="/" replace />
   if (!round) {
     return (
       <Page title="Round" onBack={() => navigate('/')}>
@@ -47,11 +48,14 @@ function OpenRound({
       </Page>
     )
   }
-  const open = (part: string | number) => {
+  const openScorecard = () => {
+    setJustCompleted(undefined)
+    navigate(`/rounds/${id}`)
+  }
+  const open = (part: number | 'finish' | 'delete') => {
     setJustCompleted(undefined)
     navigate(`/rounds/${id}/${part}`)
   }
-  const openScorecard = () => open('')
   const alerts = problems.map((problem) => (
     <ErrorAlert
       key={problem.number}
@@ -95,7 +99,8 @@ function OpenRound({
     return (
       <FinishScorecard
         holes={holes}
-        hasUnsaved={problems.some(({ kind }) => kind === 'failed')}
+        isSaving={isSaving}
+        hasFailed={problems.some(({ kind }) => kind === 'failed')}
         alerts={alerts}
         onOpenHole={open}
         onConfirm={finish}
@@ -124,8 +129,10 @@ function OpenRound({
         if (next) {
           open(next.number)
           setJustCompleted(holes[index].number)
+        } else if (isFinished) {
+          openScorecard()
         } else {
-          open(isFinished ? '' : 'finish')
+          open('finish')
         }
       }}
       onOpenHole={open}

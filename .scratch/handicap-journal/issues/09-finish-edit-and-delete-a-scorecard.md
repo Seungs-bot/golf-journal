@@ -26,7 +26,7 @@
 Choices made here, to confirm or change after trying it:
 
 - Completing the last hole opens the summary. "Finish" on the Scorecard opens it at any time.
-- While a hole could not be saved, "Finish" is disabled until "Save again" works. Ticket 10 replaces this with finishing offline.
+- "Finish" waits while a hole is being saved. If that fails, it stays disabled until "Save again" works. Ticket 10 replaces this with finishing offline.
 - The home screen lists Rounds under "Still open" and "History". Rounds from before this ticket are all still open.
 - A finished Scorecard is corrected by tapping a hole, like an open one. It stays finished, and there is no way to reopen it.
 - An open Scorecard can be deleted too, for a Round started by mistake.

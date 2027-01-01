@@ -50,19 +50,23 @@ const SAVE_TIMEOUT_MS = 15_000
 
 /** Loads a Round and changes its Scorecard. Each hole shows at once and is saved meanwhile. */
 export function useRound(id: string) {
-  const load = useCallback(
-    () => api.GET('/rounds/{round_id}', { params: { path: { round_id: id } } }),
-    [id],
-  )
+  /** Whether the user's Scorecard was deleted, here or before this opened. */
+  const [isGone, setIsGone] = useState(false)
+  const load = useCallback(async () => {
+    const answer = await api.GET('/rounds/{round_id}', {
+      params: { path: { round_id: id } },
+    })
+    if (answer.response.status === 404) setIsGone(true)
+    return answer
+  }, [id])
   const loaded = useLoaded(load)
   const round = loaded.data
   /** Holes changed since the Round was loaded, by number. */
   const [changed, setChanged] = useState<Record<number, LocalHole>>({})
   /** The same, for a save to see what was tapped while it waited. */
   const latest = useRef(changed)
-  /** What happened to the Scorecard since it was loaded. */
+  /** Whether the Scorecard was finished since it was loaded. */
   const [finishedNow, setFinishedNow] = useState(false)
-  const [isDeleted, setIsDeleted] = useState(false)
 
   const update = (number: number, hole: LocalHole) => {
     latest.current = { ...latest.current, [number]: hole }
@@ -169,8 +173,10 @@ export function useRound(id: string) {
   return {
     loaded,
     holes,
+    /** Whether a hole is on its way, so it is not known yet whether it will be saved. */
+    isSaving: Object.values(changed).some(({ saving }) => saving),
     isFinished: finishedNow || Boolean(round?.scorecard.is_finished),
-    /** Returns or throws to say whether it worked. Trying again does no harm. */
+    /** Returns whether it worked. Trying again does no harm. */
     finish: async () => {
       const { response } = await api.PUT(
         '/scorecards/{scorecard_id}/finished',
@@ -179,17 +185,17 @@ export function useRound(id: string) {
       if (response.ok) setFinishedNow(true)
       return response.ok
     },
-    isDeleted,
-    /** Returns or throws to say whether it worked. Trying again does no harm. */
+    isGone,
+    /** Returns whether it worked. Trying again does no harm. */
     deleteScorecard: async () => {
       const { response } = await api.DELETE(
         '/scorecards/{scorecard_id}',
         scorecardRequest(),
       )
       // It may be gone already, if the first answer was lost.
-      const isGone = response.ok || response.status === 404
-      if (isGone) setIsDeleted(true)
-      return isGone
+      const worked = response.ok || response.status === 404
+      if (worked) setIsGone(true)
+      return worked
     },
     record: (number: number, record: HoleRecord) => {
       const hole = localHole(number)

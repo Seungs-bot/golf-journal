@@ -269,7 +269,7 @@ def save_hole(
 
     So a hole can be sent twice, or arrive after a later change to it, without harm.
     """
-    scorecard = _own_scorecard(session, scorecard_id, user)
+    scorecard = _lock_own_scorecard(session, scorecard_id, user)
     if number not in (played.number for played in scorecard.round.holes):
         raise HTTPException(404, "This hole is not part of the Round.")
     sent = insert(ScorecardHole).values(
@@ -302,7 +302,7 @@ def save_hole(
 @router.put("/scorecards/{scorecard_id}/finished", status_code=204)
 def finish_scorecard(scorecard_id: uuid.UUID, user: CurrentUser, session: DatabaseSession) -> None:
     """Finish a Scorecard, even with holes missing. Its holes can still be changed afterwards."""
-    scorecard = _own_scorecard(session, scorecard_id, user)
+    scorecard = _lock_own_scorecard(session, scorecard_id, user)
     if scorecard.finished_at is None:
         scorecard.finished_at = func.now()
     session.commit()
@@ -311,7 +311,7 @@ def finish_scorecard(scorecard_id: uuid.UUID, user: CurrentUser, session: Databa
 @router.delete("/scorecards/{scorecard_id}", status_code=204)
 def delete_scorecard(scorecard_id: uuid.UUID, user: CurrentUser, session: DatabaseSession) -> None:
     """Delete the user's own Scorecard, and the Round too if nobody else has one in it."""
-    scorecard = _own_scorecard(session, scorecard_id, user, to_delete=True)
+    scorecard = _lock_own_scorecard(session, scorecard_id, user, to_delete=True)
     # If two Players delete theirs at once, the second waits here and sees the first one gone.
     round_ = session.get_one(Round, scorecard.round_id, with_for_update=True)
     session.delete(scorecard)
@@ -321,7 +321,7 @@ def delete_scorecard(scorecard_id: uuid.UUID, user: CurrentUser, session: Databa
     session.commit()
 
 
-def _own_scorecard(
+def _lock_own_scorecard(
     session: DatabaseSession, scorecard_id: uuid.UUID, user: User, *, to_delete: bool = False
 ) -> Scorecard:
     """The Scorecard, locked so that a deletion and any other change wait for each other."""
