@@ -1,21 +1,31 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, refusalText, type Schemas } from '../api/client'
+import { useOnline } from '../api/useOnline'
 import { today } from '../dates'
 import { Button, ErrorAlert, SelectField } from '../ui/forms'
 import { Card, Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
 import { CourseList } from './CourseList'
 import { useCourse } from './useCourse'
+import { usePhoneRounds } from './usePhoneRounds'
+
+const NEEDS_SIGNAL =
+  'You have no signal. Starting a Round needs signal. After that you can record without it.'
 
 type HolesPlayed = Schemas['RoundChoices']['holes_played']
 
 /** The first step of starting a Round. */
 export function ChooseCourse() {
   const navigate = useNavigate()
+  const isOnline = useOnline()
   return (
     <Page title="Choose a Course" onBack={() => navigate('/')}>
-      <CourseList onChoose={(id) => navigate(`/rounds/new/${id}`)} />
+      {isOnline ? (
+        <CourseList onChoose={(id) => navigate(`/rounds/new/${id}`)} />
+      ) : (
+        <ErrorAlert>{NEEDS_SIGNAL}</ErrorAlert>
+      )}
     </Page>
   )
 }
@@ -23,16 +33,28 @@ export function ChooseCourse() {
 /** The second step: which holes, and from which Tee. */
 export function StartRound() {
   const navigate = useNavigate()
+  const { phone } = usePhoneRounds()
   const { loaded } = useCourse()
+  const isOnline = useOnline()
   return (
     <Page title="Start a Round" onBack={() => navigate('/rounds/new')}>
-      <LoadStatus loaded={loaded} failure="The Course could not be loaded." />
+      {!isOnline && <ErrorAlert>{NEEDS_SIGNAL}</ErrorAlert>}
+      {(isOnline || loaded.data) && (
+        <LoadStatus
+          loaded={loaded}
+          failure="The Course could not be loaded. Check your signal."
+        />
+      )}
       {loaded.data && (
         <StartForm
           course={loaded.data}
-          onStarted={({ id, holes }) =>
-            navigate(`/rounds/${id}/${holes[0].number}`, { replace: true })
-          }
+          isOnline={isOnline}
+          onStarted={(round) => {
+            phone.add(round)
+            navigate(`/rounds/${round.id}/${round.holes[0].number}`, {
+              replace: true,
+            })
+          }}
         />
       )}
     </Page>
@@ -41,9 +63,11 @@ export function StartRound() {
 
 function StartForm({
   course,
+  isOnline,
   onStarted,
 }: {
   course: Schemas['SavedCourse']
+  isOnline: boolean
   onStarted: (round: Schemas['SavedRound']) => void
 }) {
   const { tees } = course
@@ -118,7 +142,7 @@ function StartForm({
         </SelectField>
       </Card>
       {failure && <ErrorAlert>{failure}</ErrorAlert>}
-      <Button look="main" disabled={starting} onClick={start}>
+      <Button look="main" disabled={starting || !isOnline} onClick={start}>
         {starting ? 'Starting…' : 'Start'}
       </Button>
     </>

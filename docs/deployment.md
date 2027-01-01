@@ -19,7 +19,11 @@ cd backend
 uv run alembic upgrade head
 ```
 
-Then push. Vercel deploys in a minute or two.
+Then push. Vercel deploys in a minute or two. A phone keeps its copy of the app, so that it opens
+without signal. It downloads the new version in the background, and uses it after the app has been
+closed completely and opened again. Reloading the page is not enough.
+
+So the backend must keep working with the previous version of the app.
 
 The old version of the app keeps running against the changed database until the deploy finishes. So
 add tables and columns first, and remove or rename them only in a later release, once nothing uses

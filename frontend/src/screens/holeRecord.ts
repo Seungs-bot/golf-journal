@@ -19,6 +19,24 @@ export const NOTHING: HoleRecord = { strokes: [] }
 export const isEmpty = ({ countOnly, strokes }: HoleRecord) =>
   countOnly === undefined && strokes.length === 0
 
+/** Whether two records say the same, however they were made. */
+export function isSame(a: HoleRecord, b: HoleRecord): boolean {
+  const content = ({ countOnly, strokes, putting }: HoleRecord) =>
+    JSON.stringify([
+      countOnly,
+      strokes.map((stroke) => [
+        stroke.club,
+        stroke.starting_position,
+        stroke.result,
+        stroke.penalty_strokes,
+        stroke.forward_drop,
+      ]),
+      putting?.first_putt_distance,
+      putting?.putts,
+    ])
+  return content(a) === content(b)
+}
+
 /** So far, with putts and Penalty Strokes. */
 export const strokeCount = ({ countOnly, strokes, putting }: HoleRecord) =>
   countOnly ??

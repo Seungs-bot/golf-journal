@@ -77,7 +77,7 @@ export function RecordHole({
   next?: Hole
   /** The hole that was completed just before this one opened. */
   justCompleted?: Hole
-  /** An ErrorAlert about a hole that was not saved as recorded. */
+  /** An ErrorAlert about a hole that is not as it was recorded. */
   alert?: ReactNode
   onRecord: (number: number, record: HoleRecord) => void
   onUndo: (number: number) => void
@@ -90,7 +90,8 @@ export function RecordHole({
   const { number, record } = hole
   const { strokes, putting, countOnly } = record
   const [panel, setPanel] = useState<Panel>(
-    countOnly === undefined ? NEXT : { kind: 'count' },
+    // The stroke count keys have no Undo, which is what brings the replaced version back.
+    countOnly === undefined || hole.wasReplaced ? NEXT : { kind: 'count' },
   )
   const [club, setClub] = useState<Stroke['club']>()
   const [distance, setDistance] = useState<FirstPuttDistance>()
@@ -301,10 +302,14 @@ export function RecordHole({
   const note = () => {
     if (countOnly !== undefined) return 'Only the number of strokes is recorded.'
     const total = shortScore(holes)
-    if (justCompleted) {
-      return `Hole ${justCompleted.number}: ${justCompleted.strokeCount}. Total${total}`
-    }
-    return total ? `Total${total}` : 'No Strokes yet'
+    const unsynced = holes.filter((hole) => !hole.isSynced).length
+    return [
+      justCompleted && `Hole ${justCompleted.number}: ${justCompleted.strokeCount}.`,
+      total ? `Total${total}.` : 'No Strokes yet.',
+      unsynced > 0 && `${unsynced} not synced.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
   }
 
   const undoesHere = isHalfMade || Boolean(place) || hole.canUndo

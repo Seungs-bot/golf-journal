@@ -16,12 +16,24 @@ export function refusalText(
   return typeof detail === 'string' ? detail : undefined
 }
 
-/** Calls our API as the signed-in user. Paths and results are typed from its schema. */
-export const api = createClient<paths>({ baseUrl: settings.apiUrl })
+/** How long to wait for an answer. Signal on a course can be too weak to fail outright. */
+const TIMEOUT_MS = 15_000
+
+/**
+ * Calls our API as the signed-in user. Paths and results are typed from its schema.
+ * Throws if no answer came, which without signal is at once.
+ */
+export const api = createClient<paths>({
+  baseUrl: settings.apiUrl,
+  fetch: (request) => fetch(request, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+})
 
 api.use({
   async onRequest({ request }) {
-    const { data } = await auth.getSession()
+    // Otherwise renewing the login would be tried for up to 30 seconds first.
+    if (!navigator.onLine) throw new Error('No signal')
+    const { data, error } = await auth.getSession()
+    if (error) throw error
     if (data.session) {
       request.headers.set('Authorization', `Bearer ${data.session.access_token}`)
     }

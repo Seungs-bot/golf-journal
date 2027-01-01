@@ -109,8 +109,9 @@ function StrokeSample() {
       trailAction={<Button>Forward drop: +2</Button>}
       footer={footer}
     >
-      <ErrorAlert action={<Button>Save again</Button>}>
-        Hole 13 is not saved. Check your signal.
+      <ErrorAlert action={<Button>OK</Button>}>
+        Hole 13 was already changed elsewhere, and now shows that. Undo brings
+        yours back.
       </ErrorAlert>
       <ClubKeys
         clubs={CLUBS}

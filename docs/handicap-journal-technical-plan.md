@@ -45,9 +45,9 @@ Target cost: $0 a month, with a ceiling of SGD 10-20.
 
 1. Every tap saves to the phone first.
 2. When a hole changes, the phone queues the whole hole with a revision number and the Scorecard's takeover number.
-3. The server ignores a revision it already has, so resending is safe.
+3. The server ignores a revision it already has, so resending is safe. Each hole also says which saved revision it was based on. If another phone saved a newer one meanwhile, that one stays, and the app says so and can bring its own version back.
 4. A takeover raises the takeover number. Holes arriving with an older number fill empty holes only. Differences go to `hole_conflicts`.
-5. The queue is sent when signal returns or the app opens. Unsent holes show "not synced yet".
+5. The queue is sent when signal returns or the app opens, and every 30 seconds while something is unsent. Unsent holes show "not synced yet". Finishing is sent after the last hole.
 6. While a Round is open, other phones fetch its Scorecards about every 15 seconds.
 
 A Guest must sign in and claim their Scorecard before recording it on their own phone. Otherwise the person who added them records it.

@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { Button, ErrorAlert } from '../ui/forms'
 import { Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
+import { isRoundSynced } from './phoneRounds'
 import { RecordHole } from './RecordHole'
 import { DeleteScorecard, FinishScorecard, Scorecard } from './Scorecard'
 import { useRound } from './useRound'
@@ -25,20 +26,18 @@ function OpenRound({
   const navigate = useNavigate()
   const {
     loaded,
+    round,
     holes,
     record,
     undo,
-    problems,
-    resolve,
-    isSaving,
-    isFinished,
+    acknowledge,
     finish,
     isGone,
     deleteScorecard,
+    storageFailed,
   } = useRound(id)
   /** The hole whose completion led to the open one. */
   const [justCompleted, setJustCompleted] = useState<number>()
-  const round = loaded.data
 
   if (isGone) return <Navigate to="/" replace />
   if (!round) {
@@ -56,28 +55,29 @@ function OpenRound({
     setJustCompleted(undefined)
     navigate(`/rounds/${id}/${part}`)
   }
-  const alerts = problems.map((problem) => (
-    <ErrorAlert
-      key={problem.number}
-      action={
-        <Button disabled={problem.saving} onClick={() => resolve(problem)}>
-          {problem.saving
-            ? 'Saving…'
-            : problem.kind === 'failed'
-              ? 'Save again'
-              : 'OK'}
-        </Button>
-      }
-    >
-      {problem.message}
-    </ErrorAlert>
-  ))
+  const isFinished = round.finished !== 'no'
+  const alerts = holes
+    .filter((hole) => hole.wasReplaced)
+    .map(({ number }) => (
+      <ErrorAlert
+        key={number}
+        action={<Button onClick={() => acknowledge(number)}>OK</Button>}
+      >
+        {`Hole ${number} was already changed elsewhere, and now shows that. Undo brings yours back.`}
+      </ErrorAlert>
+    ))
+  if (storageFailed && !isRoundSynced(round)) {
+    alerts.unshift(
+      <ErrorAlert key="storage">
+        This phone cannot store your holes. Keep the app open until they have synced.
+      </ErrorAlert>,
+    )
+  }
   if (part === undefined) {
     return (
       <Scorecard
         round={round}
         holes={holes}
-        isFinished={isFinished}
         alerts={alerts}
         onOpenHole={open}
         onFinish={() => open('finish')}
@@ -99,8 +99,6 @@ function OpenRound({
     return (
       <FinishScorecard
         holes={holes}
-        isSaving={isSaving}
-        hasFailed={problems.some(({ kind }) => kind === 'failed')}
         alerts={alerts}
         onOpenHole={open}
         onConfirm={finish}

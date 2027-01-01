@@ -8,8 +8,14 @@ export interface Loaded<T> {
   reload: () => void
 }
 
-/** Loads from the API when the screen opens. `load` must stay the same function between renders. */
-export function useLoaded<T>(load: () => Promise<{ data?: T }>): Loaded<T> {
+/**
+ * Loads from the API when the screen opens, and again whenever `reloadOn` changes.
+ * `load` must stay the same function between renders.
+ */
+export function useLoaded<T>(
+  load: () => Promise<{ data?: T }>,
+  reloadOn?: string,
+): Loaded<T> {
   const [data, setData] = useState<T>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -26,7 +32,7 @@ export function useLoaded<T>(load: () => Promise<{ data?: T }>): Loaded<T> {
     return () => {
       current = false
     }
-  }, [load, attempt])
+  }, [load, attempt, reloadOn])
 
   return { data, failed, reload: () => setAttempt(attempt + 1) }
 }

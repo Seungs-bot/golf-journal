@@ -6,8 +6,9 @@ import subprocess
 import threading
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 import uvicorn
@@ -65,19 +66,29 @@ def app_url(
         thread.join()
 
 
-@pytest.fixture
-def signed_in_page(supabase: SupabaseAuth, app_url: str) -> Iterator[Page]:
-    """A small phone on which Pat Player has signed in with Google."""
-    user_id = uuid.uuid4()
+def sign_in_on(page: Page, supabase: SupabaseAuth, user_id: uuid.UUID, *, ago: int = 0) -> None:
+    """Give the phone a login from some seconds ago, as if it came back from Google."""
     claims = supabase.claims(user_id, "Pat Player")
     session = {
         "access_token": supabase.sign(claims),
         "refresh_token": "unused",
         "token_type": "bearer",
         "expires_in": 3600,
-        "expires_at": claims["exp"],
+        "expires_at": claims["exp"] - ago,
         "user": {"id": str(user_id), "aud": "authenticated", "app_metadata": {}},
     }
+    # Where supabase-js keeps the session, named after the first part of its address.
+    page.evaluate(
+        "session => localStorage.setItem('sb-127-auth-token', session)", json.dumps(session)
+    )
+
+
+PAT = uuid.uuid4()
+
+
+@pytest.fixture
+def signed_in_page(supabase: SupabaseAuth, app_url: str) -> Iterator[Page]:
+    """A small phone on which Pat Player has signed in with Google."""
     with sync_playwright() as playwright:
         # The Chrome already on the computer, so there is no browser to download.
         browser = playwright.chromium.launch(channel="chrome")
@@ -85,10 +96,8 @@ def signed_in_page(supabase: SupabaseAuth, app_url: str) -> Iterator[Page]:
             base_url=app_url, viewport={"width": 360, "height": 600}, has_touch=True
         )
         page.set_default_timeout(10_000)
-        # Where supabase-js keeps the session, named after the first part of its address.
-        page.add_init_script(
-            f"localStorage.setItem('sb-127-auth-token', {json.dumps(json.dumps(session))})"
-        )
+        page.goto("/")
+        sign_in_on(page, supabase, PAT)
         yield page
         browser.close()
 
@@ -112,14 +121,17 @@ class Saves:
 
 
 def test_playing_a_round(
-    signed_in_page: Page, client: TestClient, admin: dict[str, str]
+    signed_in_page: Page,
+    client: TestClient,
+    admin: dict[str, str],
+    supabase: SupabaseAuth,
+    sign_in: Callable[..., dict[str, str]],
 ) -> None:
     # Named apart from the Courses of other tests, which share the database.
     course = add_course(client, admin, name="Browser Links")
     page = signed_in_page
     saves = Saves(page)
-    sent_with: dict[str, str] = {}
-    page.on("request", lambda r: sent_with.update(r.headers) if "/rounds" in r.url else None)
+    browser_links = page.get_by_role("button", name=re.compile("Browser Links"))
 
     def tap(*names: str) -> None:
         for name in names:
@@ -132,12 +144,29 @@ def test_playing_a_round(
         if detail:
             expect(page.get_by_role("button", name=detail, exact=True)).to_be_visible()
 
+    def saved_scorecard() -> dict[str, Any]:
+        """Pat's only Scorecard, as the server has it."""
+        headers = sign_in(PAT, "Pat Player")
+        (listed,) = client.get("/rounds", headers=headers).json()
+        scorecard: dict[str, Any] = client.get(f"/rounds/{listed['id']}", headers=headers).json()[
+            "scorecard"
+        ]
+        return scorecard
+
     page.goto("/")
-    tap("Start a Round")
-    page.get_by_role("button", name=re.compile("Browser Links")).tap()
-    page.get_by_label("Holes").select_option("Front 9")
-    page.get_by_label(re.compile("^Tee")).select_option(course["tees"][1]["id"])
-    tap("Start")
+    # From here on the app opens without signal.
+    ready = "navigator.serviceWorker.ready.then(() => true)"
+    too_late = "new Promise(resolve => setTimeout(resolve, 10_000, false))"
+    assert page.evaluate(f"Promise.race([{ready}, {too_late}])"), "the app is not on the phone"
+
+    def start_round() -> None:
+        tap("Start a Round")
+        browser_links.tap()
+        page.get_by_label("Holes").select_option("Front 9")
+        page.get_by_label(re.compile("^Tee")).select_option(course["tees"][1]["id"])
+        tap("Start")
+
+    start_round()
 
     # Two taps for each Stroke, and two for all the putts.
     expect_hole("Hole 1, par 4", "–", "Ball on: Tee")
@@ -171,15 +200,53 @@ def test_playing_a_round(
     expect_hole("Hole 4, par 4", "–")
     tap("Count only", "7")
 
-    # Signal is lost for a while. The golfer plays on, and the next tap sends what is missing.
+    # Signal is lost mid-hole, and the app is closed and opened again. By then the login needs
+    # renewing, which also needs signal. Pat plays on.
     expect_hole("Hole 5, par 4", "–")
     saves.wait()
     page.context.set_offline(True)
     tap("Driver", "Rough")
-    expect(page.get_by_role("alert")).to_contain_text("Hole 5 is not saved.")
+    sign_in_on(page, supabase, PAT, ago=7200)
+    page.reload()
+    expect_hole("Hole 5, par 4", "1", "Ball on: Rough")
+    tap("6i", "Bunker", "Scorecard")
+    expect(page.get_by_text("1 hole is not synced yet")).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("not synced yet"))).to_have_accessible_name(
+        "Continue hole 5, 2 so far, not synced yet"
+    )
+    tap("Back")
+    expect(browser_links).to_contain_text("4 of 9 holes, 25 strokes, 1 hole not synced yet")
+    tap("Start a Round")
+    expect(page.get_by_role("alert")).to_contain_text("Starting a Round needs signal.")
+    tap("Back")
+
+    # Signal returns, but the login has ended. Nothing is lost, and it all syncs after signing in.
+    page.route(
+        "**/auth/v1/token*",
+        lambda route: route.fulfill(
+            status=400,
+            headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"},
+            json={
+                "code": 400,
+                "error_code": "refresh_token_not_found",
+                "msg": "Invalid Refresh Token: Refresh Token Not Found",
+            },
+        ),
+    )
     page.context.set_offline(False)
-    tap("6i", "Bunker")
-    expect(page.get_by_role("alert")).to_be_hidden()
+    # supabase-js waits longer after each failed try, so this can take a while.
+    sign_in_button = page.get_by_role("button", name="Sign in with Google")
+    expect(sign_in_button).to_be_visible(timeout=30_000)
+    expect(page.get_by_text("not synced yet")).to_be_visible()
+    assert len(saved_scorecard()["holes"]) == 4
+    page.unroute("**/auth/v1/token*")
+    sign_in_on(page, supabase, PAT)
+    page.reload()
+    expect(browser_links).to_contain_text("4 of 9 holes, 25 strokes")
+    expect(browser_links).not_to_contain_text("not synced yet")
+    assert len(saved_scorecard()["holes"][4]["strokes"]) == 2
+    browser_links.tap()
+    tap("Continue hole 5")
 
     # A half-played hole survives closing the app, and an earlier Stroke can be corrected.
     saves.wait()
@@ -188,30 +255,27 @@ def test_playing_a_round(
     tap("Driver › Rough", "3W", "Fairway")
     tap("SW", "Green", "+1 penalty", "Long over 8m", "4+", "5")
 
-    # Pat's other phone saves hole 6 first. Its version stays, even if more is tapped meanwhile.
+    # Without signal Pat changes hole 6 several times, and the other phone saves it meanwhile.
+    # That one stays and Pat is told. What was recorded here can be brought back.
     expect_hole("Hole 6, par 4", "–")
     saves.wait()
-    headers = {"Authorization": sent_with["authorization"]}
-    (listed,) = client.get("/rounds", headers=headers).json()
-    round_url = f"/rounds/{listed['id']}"
-    scorecard_id = client.get(round_url, headers=headers).json()["scorecard"]["id"]
-    client.put(
-        f"/scorecards/{scorecard_id}/holes/6",
-        headers=headers,
-        json={"stroke_count": 5, "revision": 1},
-    )
-    on_their_way: list[Route] = []
-    page.route("**/holes/6", on_their_way.append)
+    page.context.set_offline(True)
     tap("Driver", "Rough", "5i", "Bunker")
-    expect_hole("Hole 6, par 4", "2")
-    for route in on_their_way:
-        route.continue_()
-    page.unroute("**/holes/6")
+    headers = sign_in(PAT, "Pat Player")
+    scorecard_url = f"/scorecards/{saved_scorecard()['id']}"
+    elsewhere = {"stroke_count": 5, "revision": 1, "based_on": 0}
+    client.put(f"{scorecard_url}/holes/6", headers=headers, json=elsewhere)
+    page.context.set_offline(False)
     expect(page.get_by_role("alert")).to_contain_text("Hole 6 was already changed elsewhere")
     expect_hole("Hole 6, par 4", "5")
-    tap("OK")
+    page.reload()
+    expect(page.get_by_role("alert")).to_contain_text("Hole 6 was already changed elsewhere")
+    tap("Undo")
     expect(page.get_by_role("alert")).to_be_hidden()
+    expect_hole("Hole 6, par 4", "2", "Ball on: Bunker")
+    tap("Count only", "5")
 
+    expect_hole("Hole 7, par 3", "–")
     saves.wait()
     tap("Scorecard")
     for _ in range(2):  # as it was on the phone, then as it was saved
@@ -220,12 +284,10 @@ def test_playing_a_round(
         expect(page.get_by_role("heading", name=total)).to_be_visible()
         page.reload()
     tap("Back")
-    expect(page.get_by_role("button", name=re.compile("Browser Links"))).to_contain_text(
-        "6 of 9 holes, 39 strokes"
-    )
+    expect(browser_links).to_contain_text("6 of 9 holes, 39 strokes")
 
     # What the statistics will be worked out from.
-    holes = client.get(round_url, headers=headers).json()["scorecard"]["holes"]
+    holes = saved_scorecard()["holes"]
 
     def described(number: int) -> list[str]:
         return [
@@ -251,21 +313,23 @@ def test_playing_a_round(
     ]
     assert holes[4]["putting"] == {"first_putt_distance": "long", "putts": 5}
 
-    # Rain stops play, so Pat finishes with holes missing. It moves into the history.
-    browser_links = page.get_by_role("button", name=re.compile("Browser Links"))
+    # Rain stops play, so Pat finishes with holes missing. There is no signal, so it completes
+    # once the last change has synced. It moves into the history.
     expect(page.get_by_text("History:")).to_be_hidden()
+    page.context.set_offline(True)
     browser_links.tap()
-    # A hole is still on its way, so finishing waits for it.
-    page.route("**/holes/4", on_their_way.append)
-    tap("Change hole 4, 7 recorded", "7", "Scorecard", "Finish")
+    tap("Change hole 4, 7 recorded", "8", "Undo, hole 4", "7", "Scorecard", "Finish")
     expect(page.get_by_role("heading", level=1)).to_have_text("Finish Scorecard")
-    expect(page.get_by_role("button", name="Saving…")).to_be_disabled()
-    on_their_way.pop().continue_()
-    page.unroute("**/holes/4")
     expect(page.get_by_text("3 holes are missing: 7, 8 and 9.")).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("^Record hole"))).to_have_count(3)
     tap("Finish with holes missing")
+    page.reload()
     expect(page.get_by_text("Finished with 3 holes missing")).to_be_visible()
+    expect(page.get_by_text("1 hole is not synced yet")).to_be_visible()
+    assert saved_scorecard()["is_finished"] is False
+    page.context.set_offline(False)
+    expect(page.get_by_text("not synced yet")).to_have_count(0)
+    assert saved_scorecard()["is_finished"] is True
     tap("Back")
     expect(page.get_by_text("History:")).to_be_visible()
     expect(page.get_by_text("Still open:")).to_be_hidden()
@@ -284,6 +348,7 @@ def test_playing_a_round(
     tap("Delete Scorecard", "Cancel")
     expect(page.get_by_role("heading", name=corrected)).to_be_visible()
     assert len(client.get("/rounds", headers=headers).json()) == 1
+    on_their_way: list[Route] = []
     page.route("**/scorecards/*", on_their_way.append)
     tap("Delete Scorecard", "Delete for good")
     # It is too late to cancel.
@@ -295,3 +360,21 @@ def test_playing_a_round(
     expect(page.get_by_role("button", name="Start a Round")).to_be_visible()
     expect(browser_links).to_have_count(0)
     assert client.get("/rounds", headers=headers).json() == []
+
+    # A Scorecard deleted on the other phone takes what this one had not sent with it.
+    start_round()
+    expect_hole("Hole 1, par 4", "–")
+    page.context.set_offline(True)
+    tap("Driver", "Fairway")
+    url = f"/scorecards/{saved_scorecard()['id']}"
+    assert client.delete(url, headers=headers).status_code == 204
+    page.context.set_offline(False)
+    expect(page.get_by_role("button", name="Start a Round")).to_be_visible()
+    page.reload()
+    expect(page.get_by_text("More:")).to_be_hidden()
+    expect(browser_links).to_have_count(0)
+
+    # Chrome agrees that the app can be installed, except that this window is a private one.
+    # Last, because asking stops the browser from pretending to be offline after a reload.
+    install = page.context.new_cdp_session(page).send("Page.getInstallabilityErrors")
+    assert {e["errorId"] for e in install["installabilityErrors"]} <= {"in-incognito"}

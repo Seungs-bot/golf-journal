@@ -81,6 +81,11 @@ class RecordedHole(BaseModel):
 
     revision: Annotated[int, Field(ge=1, le=1_000_000)]
     """Higher each time the Recorder changes the hole."""
+    based_on: Annotated[int, Field(ge=0)] | None = None
+    """The newest saved revision this phone knew of, or 0 for none.
+
+    A newer one came from another phone, and is kept. Leave out to replace it unseen.
+    """
     stroke_count: Annotated[int, Field(ge=1, le=30)] | None = None
     """Only for a Count-only Hole. Strokes are counted here."""
     strokes: Annotated[list[StrokeDetails], Field(max_length=50)] = []
@@ -265,9 +270,10 @@ def save_hole(
     user: CurrentUser,
     session: DatabaseSession,
 ) -> SavedHole:
-    """Save a hole, unless a newer revision is here already. Returns what is now saved.
+    """Save a hole, unless the one here is newer or unknown to the sender. Returns the saved one.
 
-    So a hole can be sent twice, or arrive after a later change to it, without harm.
+    So a hole can be sent twice, or arrive after a later change to it, without harm. Nor does one
+    recorded without signal replace what another phone saved meanwhile.
     """
     scorecard = _lock_own_scorecard(session, scorecard_id, user)
     if number not in (played.number for played in scorecard.round.holes):
@@ -281,15 +287,18 @@ def save_hole(
         putts=hole.putting.putts if hole.putting else None,
         revision=hole.revision,
     )
-    is_newer = session.scalar(
+    may_replace = ScorecardHole.revision < sent.excluded.revision
+    if hole.based_on is not None:
+        may_replace &= ScorecardHole.revision <= hole.based_on
+    is_saved = session.scalar(
         sent.on_conflict_do_update(
             index_elements=[ScorecardHole.scorecard_id, ScorecardHole.number],
             set_=dict(sent.excluded.items()),
-            where=ScorecardHole.revision < sent.excluded.revision,
+            where=may_replace,
         ).returning(ScorecardHole.number)
     )
     saved = session.get_one(ScorecardHole, (scorecard.id, number), populate_existing=True)
-    if is_newer is not None:
+    if is_saved is not None:
         # The row stays locked until the commit, so two copies cannot mix their Strokes.
         saved.strokes = [
             Stroke(position=position, **stroke.model_dump())

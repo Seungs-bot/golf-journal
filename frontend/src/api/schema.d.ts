@@ -139,9 +139,10 @@ export interface paths {
         get?: never;
         /**
          * Save Hole
-         * @description Save a hole, unless a newer revision is here already. Returns what is now saved.
+         * @description Save a hole, unless the one here is newer or unknown to the sender. Returns the saved one.
          *
-         *     So a hole can be sent twice, or arrive after a later change to it, without harm.
+         *     So a hole can be sent twice, or arrive after a later change to it, without harm. Nor does one
+         *     recorded without signal replace what another phone saved meanwhile.
          */
         put: operations["save_hole_scorecards__scorecard_id__holes__number__put"];
         post?: never;
@@ -271,6 +272,8 @@ export interface components {
         RecordedHole: {
             /** Revision */
             revision: number;
+            /** Based On */
+            based_on?: number | null;
             /** Stroke Count */
             stroke_count?: number | null;
             /**

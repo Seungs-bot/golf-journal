@@ -6,7 +6,6 @@ import { Page } from './layout'
 export function ConfirmPage({
   title,
   action,
-  disabled = false,
   onConfirm,
   onCancel,
   children,
@@ -14,13 +13,11 @@ export function ConfirmPage({
   title: string
   /** What the main button says, such as "Delete for good". */
   action: string
-  /** Something else has to be fixed first, which the page explains. */
-  disabled?: boolean
   /**
    * Does it and leaves this page. Returns whether it worked, or throws if no answer came.
-   * It can be tried again after either.
+   * It can be tried again after either. Returns nothing if it always works.
    */
-  onConfirm: () => Promise<boolean>
+  onConfirm: () => Promise<boolean> | void
   onCancel: () => void
   /** What will happen, usually in a Card. */
   children: ReactNode
@@ -32,7 +29,7 @@ export function ConfirmPage({
     setWorking(true)
     setFailure(undefined)
     try {
-      if (!(await onConfirm())) {
+      if ((await onConfirm()) === false) {
         setFailure('That did not work. Please try again.')
       }
     } catch {
@@ -48,7 +45,7 @@ export function ConfirmPage({
     <Page title={title} onBack={working ? undefined : onCancel}>
       {children}
       {failure && <ErrorAlert>{failure}</ErrorAlert>}
-      <Button look="main" disabled={working || disabled} onClick={confirm}>
+      <Button look="main" disabled={working} onClick={confirm}>
         {action}
       </Button>
       <Button disabled={working} onClick={onCancel}>

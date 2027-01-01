@@ -112,6 +112,19 @@ def test_holes_arriving_twice_or_out_of_order_do_no_harm(
     ]
     assert listed() == (5, 30)
 
+    # Two phones record hole 7 and the first loses signal. Each says which revision it built on,
+    # so several changes made offline cannot replace what the other phone saved meanwhile.
+    here, there = strokes[:1], holed
+    assert send(7, 1, strokes=there, based_on=0)["strokes"] == there
+    refused = send(7, 3, strokes=here, based_on=0)
+    assert (refused["strokes"], refused["revision"]) == (there, 1), "the saved hole stays"
+    assert send(7, 2, strokes=here, based_on=1)["strokes"] == here, "chosen after seeing it"
+    assert send(7, 2, strokes=here, based_on=1)["strokes"] == here, "sent again"
+    # Nobody else touched hole 8. Several offline changes arrive as one, and a lost one later.
+    assert send(8, 4, stroke_count=5, based_on=0)["revision"] == 4
+    assert send(8, 3, stroke_count=6, based_on=0)["stroke_count"] == 5
+    assert listed() == (6, 35)
+
     # A hole that is not being played cannot slip into the total.
     for number in (0, 10):
         assert put(number, {"stroke_count": 4, "revision": 1}).status_code == 404
@@ -133,5 +146,5 @@ def test_holes_arriving_twice_or_out_of_order_do_no_harm(
         {"strokes": [stroke("Broom", "tee", "rough")]},
     ]
     for impossible in impossible_holes:
-        assert put(7, impossible | {"revision": 1}).status_code == 422, impossible
-    assert listed() == (5, 30)
+        assert put(9, impossible | {"revision": 1}).status_code == 422, impossible
+    assert listed() == (6, 35)

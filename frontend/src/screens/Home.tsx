@@ -1,19 +1,38 @@
 import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../api/client'
 import { useLoaded } from '../api/useLoaded'
+import { useOnline } from '../api/useOnline'
 import { formatDate } from '../dates'
-import { Button } from '../ui/forms'
+import { Button, ErrorAlert } from '../ui/forms'
 import { Card, List, ListItem, Page } from '../ui/layout'
 import { LoadStatus } from '../ui/LoadStatus'
+import { isRoundSynced, unsyncedHoles, type PhoneRound } from './phoneRounds'
 import { holeCount } from './score'
 import { SignOut } from './SignOut'
+import { usePhoneRounds } from './usePhoneRounds'
+import { holesOf } from './useRound'
 
 const loadRounds = () => api.GET('/rounds')
 
 export function Home({ me }: { me: Schemas['Me'] }) {
   const navigate = useNavigate()
-  const loaded = useLoaded(loadRounds)
-  const rounds = loaded.data ?? []
+  const { rounds: onPhone = {} } = usePhoneRounds()
+  const isOnline = useOnline()
+  const allSynced = Object.values(onPhone).every(isRoundSynced)
+  // Again once everything has synced, as the API then knows more, and when signal returns.
+  const loaded = useLoaded(loadRounds, `${allSynced} ${isOnline}`)
+  // Until the full list is there, those on this phone can already be opened.
+  const rounds: RoundSummary[] =
+    loaded.data?.map((round) => {
+      const local = onPhone[round.id]
+      return local && !isRoundSynced(local) ? summaryOf(local) : round
+    }) ??
+    Object.values(onPhone)
+      .map(summaryOf)
+      .sort((a, b) => b.played_on.localeCompare(a.played_on))
+  /** What to add about a Round on this phone. Usually nothing. */
+  const syncText = ({ id }: RoundSummary) =>
+    onPhone[id] ? phoneText(onPhone[id]) : ''
   const open = rounds.filter((round) => !round.is_finished)
   const finished = rounds.filter((round) => round.is_finished)
   return (
@@ -21,9 +40,27 @@ export function Home({ me }: { me: Schemas['Me'] }) {
       <Button look="main" onClick={() => navigate('/rounds/new')}>
         Start a Round
       </Button>
-      <LoadStatus loaded={loaded} failure="Your Rounds could not be loaded." />
-      <Rounds title="Still open:" rounds={open} describe={progress} />
-      <Rounds title="History:" rounds={finished} describe={finalScore} />
+      {!loaded.data &&
+        (isOnline ? (
+          <LoadStatus
+            loaded={loaded}
+            failure="Your Rounds could not be loaded. Those on this phone still work."
+          />
+        ) : (
+          <ErrorAlert>
+            You have no signal. Only the Rounds on this phone are shown.
+          </ErrorAlert>
+        ))}
+      <Rounds
+        title="Still open:"
+        rounds={open}
+        describe={(round) => progress(round) + syncText(round)}
+      />
+      <Rounds
+        title="History:"
+        rounds={finished}
+        describe={(round) => finalScore(round) + syncText(round)}
+      />
       {rounds.length > 0 && <p>More:</p>}
       <List>
         <ListItem title="Courses" onClick={() => navigate('/courses')} />
@@ -38,6 +75,31 @@ export function Home({ me }: { me: Schemas['Me'] }) {
 }
 
 type RoundSummary = Schemas['RoundSummary']
+
+/** As the API would describe it once everything has synced. */
+function summaryOf(round: PhoneRound): RoundSummary {
+  const { id, course_name, played_on } = round.details
+  const holes = holesOf(round)
+  const completed = holes.filter((hole) => hole.isComplete)
+  return {
+    id,
+    course_name,
+    played_on,
+    hole_count: holes.length,
+    holes_completed: completed.length,
+    stroke_count: completed.reduce((sum, hole) => sum + (hole.strokeCount ?? 0), 0),
+    is_finished: round.finished !== 'no',
+  }
+}
+
+/** What the user should know about a Round before opening it. */
+function phoneText(round: PhoneRound): string {
+  const unsynced = unsyncedHoles(round)
+  if (unsynced > 0) return `, ${holeCount(unsynced)} not synced yet`
+  if (!isRoundSynced(round)) return ', not synced yet'
+  const replaced = holesOf(round).find((hole) => hole.wasReplaced)
+  return replaced ? `, hole ${replaced.number} was changed elsewhere` : ''
+}
 
 /** Nothing if there are none. */
 function Rounds({

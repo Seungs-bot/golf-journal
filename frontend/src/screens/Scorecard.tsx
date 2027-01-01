@@ -1,32 +1,37 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import type { Schemas } from '../api/client'
 import { formatDate } from '../dates'
 import { ConfirmPage } from '../ui/ConfirmPage'
 import { Button } from '../ui/forms'
 import { Card, Page, Table, TableRow } from '../ui/layout'
+import { isRoundSynced, unsyncedHoles, type PhoneRound } from './phoneRounds'
 import { holeCount, longScore, missingHoles, missingHolesText } from './score'
 import type { Hole } from './useRound'
 
-type SavedRound = Schemas['SavedRound']
-
-const describe = ({ played_on, tee }: SavedRound) =>
+const describe = ({ details: { played_on, tee } }: PhoneRound) =>
   `${formatDate(played_on)}, ${tee.name} Tee`
+
+function unsyncedText(round: PhoneRound): string {
+  const count = unsyncedHoles(round)
+  const what =
+    count === 0
+      ? 'That you finished is not synced yet.'
+      : `${holeCount(count)} ${count === 1 ? 'is' : 'are'} not synced yet.`
+  return `${what} Everything is safe on this phone, and syncs when the app is open and has signal.`
+}
 
 /** Every hole of a Scorecard, whether it is finished or not. */
 export function Scorecard({
   round,
   holes,
-  isFinished,
   alerts,
   onOpenHole,
   onFinish,
   onDelete,
 }: {
-  round: SavedRound
+  round: PhoneRound
   holes: Hole[]
-  isFinished: boolean
-  /** ErrorAlerts about holes that were not saved as recorded. */
+  /** ErrorAlerts about holes that are not as they were recorded. */
   alerts: ReactNode
   onOpenHole: (number: number) => void
   /** Opens the summary first. */
@@ -35,10 +40,11 @@ export function Scorecard({
   onDelete: () => void
 }) {
   const navigate = useNavigate()
+  const isFinished = round.finished !== 'no'
   const missing = missingHoles(holes)
   const next = isFinished ? undefined : missing[0]
   return (
-    <Page title={round.course_name} onBack={() => navigate('/')}>
+    <Page title={round.details.course_name} onBack={() => navigate('/')}>
       <p>{describe(round)}</p>
       {isFinished && (
         <p>
@@ -53,6 +59,7 @@ export function Scorecard({
         </Button>
       )}
       {alerts}
+      {!isRoundSynced(round) && <p>{unsyncedText(round)}</p>}
       <HolesCard holes={holes} flagMissing={isFinished} onOpenHole={onOpenHole} />
       {!isFinished && (
         <Button look={next ? 'plain' : 'main'} onClick={onFinish}>
@@ -64,33 +71,25 @@ export function Scorecard({
   )
 }
 
-/** The summary before finishing. Finishing is allowed with holes missing. */
+/** The summary before finishing. That is allowed with holes missing, and without signal. */
 export function FinishScorecard({
   holes,
-  isSaving,
-  hasFailed,
   alerts,
   onOpenHole,
   onConfirm,
   onCancel,
 }: {
   holes: Hole[]
-  /** A hole is still on its way. Finishing waits, as the user may leave straight after. */
-  isSaving: boolean
-  /** A hole could not be saved, which `alerts` say. It has to be saved first. */
-  hasFailed: boolean
   alerts: ReactNode
   onOpenHole: (number: number) => void
-  onConfirm: () => Promise<boolean>
+  onConfirm: () => void
   onCancel: () => void
 }) {
   const missingText = missingHolesText(holes)
-  const action = missingText ? 'Finish with holes missing' : 'Finish'
   return (
     <ConfirmPage
       title="Finish Scorecard"
-      action={isSaving ? 'Saving…' : action}
-      disabled={isSaving || hasFailed}
+      action={missingText ? 'Finish with holes missing' : 'Finish'}
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
@@ -112,7 +111,7 @@ export function DeleteScorecard({
   onConfirm,
   onCancel,
 }: {
-  round: SavedRound
+  round: PhoneRound
   holes: Hole[]
   onConfirm: () => Promise<boolean>
   onCancel: () => void
@@ -124,7 +123,7 @@ export function DeleteScorecard({
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
-      <Card title={round.course_name}>
+      <Card title={round.details.course_name}>
         <p>{describe(round)}</p>
         <p>{longScore(holes)}</p>
         <p>
@@ -148,7 +147,7 @@ function HolesCard({
   onOpenHole: (number: number) => void
 }) {
   const strokesText = ({ strokeCount, isComplete }: Hole) => {
-    if (isComplete) return strokeCount
+    if (isComplete) return String(strokeCount)
     if (strokeCount === undefined) return flagMissing ? 'Missing' : '–'
     return flagMissing ? `Missing, ${strokeCount} so far` : `${strokeCount} so far`
   }
@@ -156,21 +155,22 @@ function HolesCard({
     <Card title={longScore(holes)}>
       <Table columns={['Hole', 'Par', 'Strokes']}>
         {holes.map((hole) => {
-          const { number, par, strokeCount, isComplete } = hole
+          const { number, par, strokeCount, isComplete, isSynced } = hole
+          const unsynced = isSynced ? '' : ', not synced yet'
+          const label =
+            strokeCount === undefined
+              ? `Record hole ${number}`
+              : isComplete
+                ? `Change hole ${number}, ${strokeCount} recorded`
+                : `Continue hole ${number}, ${strokeCount} so far`
           return (
             <TableRow key={number} name={String(number)}>
               {par}
               <Button
-                aria-label={
-                  strokeCount === undefined
-                    ? `Record hole ${number}`
-                    : isComplete
-                      ? `Change hole ${number}, ${strokeCount} recorded`
-                      : `Continue hole ${number}, ${strokeCount} so far`
-                }
+                aria-label={label + unsynced}
                 onClick={() => onOpenHole(number)}
               >
-                {strokesText(hole)}
+                {strokesText(hole) + unsynced}
               </Button>
             </TableRow>
           )
