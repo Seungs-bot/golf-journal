@@ -1,20 +1,10 @@
-import uuid
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict
 from sqlalchemy import create_engine
 
-from golf_journal.auth import CurrentUser, TokenVerifier
-from golf_journal.models import User
+from golf_journal import courses, users
+from golf_journal.auth import TokenVerifier
 from golf_journal.settings import Settings
-
-
-class Me(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    name: str
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -32,9 +22,6 @@ def create_app(settings: Settings) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["Authorization", "Content-Type"],
     )
-
-    @app.get("/me", response_model=Me)
-    def me(user: CurrentUser) -> User:
-        return user
-
+    app.include_router(users.router)
+    app.include_router(courses.router)
     return app

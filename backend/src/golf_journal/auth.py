@@ -79,3 +79,13 @@ def _current_user(
 
 CurrentUser = Annotated[User, Depends(_current_user)]
 """The signed-in user. Any endpoint that takes one rejects requests without a valid token."""
+
+
+def _current_admin(user: CurrentUser) -> User:
+    if not user.is_admin:
+        raise HTTPException(403, "Only an Admin can do this.")
+    return user
+
+
+CurrentAdmin = Annotated[User, Depends(_current_admin)]
+"""The signed-in user, who must be an Admin."""

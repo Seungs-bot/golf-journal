@@ -47,10 +47,21 @@
   min-height: 5.5rem;
   display: flex;
   align-items: flex-end;
+  gap: var(--space-2);
   padding: var(--space-3);
 }
 
+/* The back button is beside the last line of the title. */
+.page-header .button {
+  flex: none;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font-size: var(--text-title);
+  line-height: 1;
+}
+
 .page-header h1 {
+  overflow-wrap: anywhere;
   font-size: var(--text-title);
   font-weight: var(--heavy);
 }
@@ -70,6 +81,36 @@
   background: var(--paper);
   color: var(--ink);
   box-shadow: var(--shadow);
+}
+
+.card h2 {
+  font-size: var(--text-large);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table :is(th, td) {
+  padding: var(--space-0);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.table tbody th {
+  /* Room for "Women" on one line, while a longer name can still break anywhere. */
+  min-width: 4.25rem;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .error {

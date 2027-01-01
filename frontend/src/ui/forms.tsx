@@ -16,6 +16,8 @@ export function Button({
 
 interface FieldProps {
   label: string
+  /** Only read the label aloud, because a Table's headings show it. */
+  labelHidden?: boolean
   /** What is wrong and how to fix it. */
   error?: string
 }
@@ -23,11 +25,12 @@ interface FieldProps {
 /** A labelled input, for use in a Card. */
 export function Field({
   label,
+  labelHidden,
   error,
   ...input
 }: FieldProps & Omit<ComponentProps<'input'>, 'className' | 'id'>) {
   return (
-    <LabelledField label={label} error={error}>
+    <LabelledField label={label} labelHidden={labelHidden} error={error}>
       {(attributes) => <input {...input} {...attributes} />}
     </LabelledField>
   )
@@ -36,11 +39,12 @@ export function Field({
 /** A labelled drop-down, for use in a Card. Its children are `<option>`s. */
 export function SelectField({
   label,
+  labelHidden,
   error,
   ...select
 }: FieldProps & Omit<ComponentProps<'select'>, 'className' | 'id'>) {
   return (
-    <LabelledField label={label} error={error}>
+    <LabelledField label={label} labelHidden={labelHidden} error={error}>
       {(attributes) => <select {...select} {...attributes} />}
     </LabelledField>
   )
@@ -48,13 +52,14 @@ export function SelectField({
 
 function LabelledField({
   label,
+  labelHidden,
   error,
   children,
 }: FieldProps & {
   children: (
     attributes: Pick<
       ComponentProps<'input'>,
-      'id' | 'aria-invalid' | 'aria-describedby'
+      'id' | 'aria-label' | 'aria-invalid' | 'aria-describedby'
     >,
   ) => ReactNode
 }) {
@@ -62,9 +67,10 @@ function LabelledField({
   const errorId = error ? `${id}-error` : undefined
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      {!labelHidden && <label htmlFor={id}>{label}</label>}
       {children({
         id,
+        'aria-label': labelHidden ? label : undefined,
         'aria-invalid': Boolean(error),
         'aria-describedby': errorId,
       })}

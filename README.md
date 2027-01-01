@@ -96,6 +96,25 @@ Sample screens that show the app's look, without signing in, are at <http://loca
 To see them on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the "Network" address
 it prints, followed by `/samples`. Signing in does not work from that address.
 
+## Make the first Admin
+
+Admins add and edit the Official Courses. The first one is set in the database, once:
+
+1. Sign in to the app with the Google account that should be the Admin.
+2. Open Supabase's [SQL Editor](https://supabase.com/dashboard/project/_/sql/new) and run this with
+   that account's email, in lower case:
+
+   ```sql
+   update public.users set is_admin = true
+   where id = (select id from auth.users where email = 'you@example.com')
+   returning name, is_admin;
+   ```
+
+   It must show one row, with your name. No row means that nobody has signed in with that email yet.
+3. Reload the app. The home screen now shows **Admins**, where you can make other users Admins.
+
+To take the role away from someone, run the same lines with their email and `is_admin = false`.
+
 ## Test
 
 Backend tests and type check:

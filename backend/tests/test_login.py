@@ -31,7 +31,7 @@ def test_only_a_genuine_login_token_gets_in_and_the_first_one_creates_the_user(
 
     first = client.get("/me", headers=sign_in(seri, "Seri Pak"))
     assert first.status_code == 200
-    assert first.json() == {"id": str(seri), "name": "Seri Pak"}
+    assert first.json() == {"id": str(seri), "name": "Seri Pak", "is_admin": False}
 
     # Supabase's clock can be slightly ahead of ours.
     just_ahead = supabase.sign(genuine | {"iat": genuine["iat"] + 5})
@@ -43,4 +43,5 @@ def test_only_a_genuine_login_token_gets_in_and_the_first_one_creates_the_user(
     assert client.get("/me", headers=sign_in(inbee, "Inbee Park")).json() == {
         "id": str(inbee),
         "name": "Inbee Park",
+        "is_admin": False,
     }

@@ -128,6 +128,7 @@ Golfers sign in with Google as before and find their own data.
    choose **Publish app**. Until then only test users can sign in.
 3. Open the frontend's address on your phone, sign in and check that you see your name. Then ask a
    friend to do the same.
+4. [Make yourself the first Admin](../README.md#make-the-first-admin), if you have not done so.
 
 ### 5. Turn on backups
 

@@ -10,7 +10,7 @@ import {
   type FirstPuttDistance,
 } from '../ui/entry'
 import { Button, ErrorAlert, Field, SelectField } from '../ui/forms'
-import { Card, List, ListItem, Page, WelcomeScreen } from '../ui/layout'
+import { Card, List, ListItem, Page, Table, TableRow, WelcomeScreen } from '../ui/layout'
 import fairway from '../ui/photos/fairway.webp'
 import hazard from '../ui/photos/hazard.webp'
 
@@ -20,6 +20,7 @@ const SCREENS = {
   '#putting': PuttingSample,
   '#list': ListSample,
   '#form': FormSample,
+  '#details': DetailsSample,
   '#welcome': WelcomeSample,
 }
 
@@ -46,6 +47,7 @@ function Index() {
         <ListItem title="Putting entry" onClick={open('#putting')} />
         <ListItem title="List" onClick={open('#list')} />
         <ListItem title="Form" onClick={open('#form')} />
+        <ListItem title="Details" onClick={open('#details')} />
         <ListItem title="Welcome" onClick={open('#welcome')} />
       </List>
     </Page>
@@ -132,7 +134,7 @@ function PuttingSample() {
 
 function ListSample() {
   return (
-    <Page title="Courses">
+    <Page title="Courses" onBack={open('')}>
       <List>
         <ListItem
           title="Example Park"
@@ -161,7 +163,7 @@ function ListSample() {
 
 function FormSample() {
   return (
-    <Page title="Add a Course">
+    <Page title="Add a Course" onBack={open('#list')}>
       <ErrorAlert>The Course could not be saved. Please try again.</ErrorAlert>
       <Card>
         <Field label="Name" defaultValue="Example Park" />
@@ -169,16 +171,51 @@ function FormSample() {
           <option>9</option>
           <option>18</option>
         </SelectField>
-        <Field
-          label="Stroke index, hole 7"
-          defaultValue="3"
-          inputMode="numeric"
-          error="3 is already used on hole 2."
-        />
+      </Card>
+      <Card title="Holes">
+        <Table columns={['Hole', 'Par', 'Stroke index']}>
+          {[1, 2, 3].map((hole) => (
+            <TableRow key={hole} name={String(hole)}>
+              <Field
+                label={`Par, hole ${hole}`}
+                labelHidden
+                defaultValue="4"
+                inputMode="numeric"
+              />
+              <Field
+                label={`Stroke index, hole ${hole}`}
+                labelHidden
+                defaultValue={Math.min(hole, 2)}
+                inputMode="numeric"
+                error={hole === 3 ? '2 is already used on hole 2.' : undefined}
+              />
+            </TableRow>
+          ))}
+        </Table>
       </Card>
       <Button look="main">Save</Button>
       <Button onClick={open('#list')}>Cancel</Button>
       <Button disabled>Not available yet</Button>
+    </Page>
+  )
+}
+
+function DetailsSample() {
+  return (
+    <Page title="Example Park" onBack={open('#list')}>
+      <p>Official, 18 holes, par 72</p>
+      <Card title="Tees">
+        <Table columns={['Tee', 'Course Rating', 'Slope Rating']}>
+          <TableRow name="Blue, men">
+            {'72.4'}
+            {131}
+          </TableRow>
+          <TableRow name="A Tee with a long name, women">
+            {'75.6'}
+            {137}
+          </TableRow>
+        </Table>
+      </Card>
     </Page>
   )
 }

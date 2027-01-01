@@ -1,7 +1,10 @@
 import createClient from 'openapi-fetch'
 import { auth } from '../auth'
 import { settings } from '../settings'
-import type { paths } from './schema'
+import type { components, paths } from './schema'
+
+/** The shapes of what the API takes and returns. */
+export type Schemas = components['schemas']
 
 /** Calls our API as the signed-in user. Paths and results are typed from its schema. */
 export const api = createClient<paths>({ baseUrl: settings.apiUrl })
