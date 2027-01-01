@@ -89,6 +89,10 @@ cd frontend
 npm run dev
 ```
 
+Sample screens that show the app's look, without signing in, are at <http://localhost:5173/samples>.
+To see them on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the "Network" address
+it prints, followed by `/samples`. Signing in does not work from that address.
+
 ## Test
 
 Backend tests and type check:

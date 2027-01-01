@@ -1,10 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
+import './ui/theme.css'
 import App from './App.tsx'
+
+// The sample screens exist only under `npm run dev`. Builds leave them out.
+const Root =
+  import.meta.env.DEV && window.location.pathname === '/samples'
+    ? (await import('./samples/Samples')).default
+    : App
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Root />
   </StrictMode>,
 )

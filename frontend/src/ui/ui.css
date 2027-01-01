@@ -1,0 +1,373 @@
+/* Styles for the shared components in this folder. Values come from theme.css. */
+
+/* Screen */
+.screen {
+  max-width: var(--page-width);
+  min-height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Fixed in its own layer, so long pages scroll over the photo on iPhones too. */
+.screen::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(var(--photo-shade), var(--photo-shade)),
+    url('./photos/course.webp') center / cover;
+}
+
+.screen-welcome {
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3);
+}
+
+.screen-welcome::before {
+  background:
+    linear-gradient(transparent 25%, rgb(3 22 15 / 92%) 65%),
+    url('./photos/course.webp') center / cover;
+}
+
+.screen-welcome h1 {
+  font-size: var(--text-hero);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.screen-entry {
+  height: 100dvh;
+  min-height: 32.5rem;
+}
+
+.page-header {
+  min-height: 5.5rem;
+  display: flex;
+  align-items: flex-end;
+  padding: var(--space-3);
+}
+
+.page-header h1 {
+  font-size: var(--text-title);
+  font-weight: 800;
+}
+
+.page-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-4);
+}
+
+/* Cards, messages and lists */
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.error {
+  color: var(--error);
+}
+
+.error::before {
+  content: '! ';
+  font-weight: 800;
+}
+
+.error-alert {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.list-item {
+  width: 100%;
+  min-height: 4.5rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) 0 0;
+  border: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  text-align: left;
+  cursor: pointer;
+}
+
+.list-item img {
+  width: 5.25rem;
+  height: 4.5rem;
+  object-fit: cover;
+}
+
+.list-item span {
+  flex: 1;
+}
+
+.list-item span:first-child {
+  padding-left: var(--space-3);
+}
+
+.list-item strong {
+  display: block;
+  font-size: var(--text-large);
+}
+
+.list-item::after {
+  content: '›' / '';
+  font-size: var(--text-large);
+}
+
+/* Buttons */
+.button {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.button-main {
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 1.125rem;
+}
+
+.button-plain {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.button-quiet {
+  border: 1.5px solid rgb(255 255 255 / 65%);
+  background: rgb(5 32 23 / 55%);
+  box-shadow: none;
+}
+
+.button:active,
+.list-item:active,
+.key:active {
+  filter: brightness(0.85);
+}
+
+.button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* Form fields */
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 0.875rem;
+  border: 2px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-size: 1.125rem;
+}
+
+.field input:focus-visible {
+  outline-color: var(--ink);
+}
+
+.field input[aria-invalid='true'] {
+  border: 3px solid var(--error);
+}
+
+/* Stroke and putting entry */
+.hole-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.5rem var(--space-2) 0;
+}
+
+.hole-header div {
+  flex: 1;
+}
+
+.hole-header h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.hole-header .stroke-count {
+  flex: none;
+  min-width: 4.25rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+}
+
+.stroke-count strong {
+  display: block;
+  font-size: 2.125rem;
+  line-height: 1;
+}
+
+.entry-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+}
+
+.entry-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.trail {
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: var(--text-small);
+}
+
+.key-group {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.key-group h2 {
+  font-size: var(--text);
+}
+
+.key-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--space-1);
+  grid-auto-rows: minmax(2.75rem, 1fr);
+}
+
+.key {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--key);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.key:disabled {
+  cursor: default;
+}
+
+.key[aria-pressed='true'] {
+  background: var(--accent);
+}
+
+.key-club span {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.4rem;
+  font-size: 1.0625rem;
+}
+
+.key-club svg {
+  position: absolute;
+  right: -3px;
+  bottom: -4px;
+  width: 78%;
+  height: 80%;
+}
+
+/* A longer name needs the top of the key to itself. */
+.key-club.long-name span {
+  font-size: var(--text-small);
+}
+
+.key-club.long-name svg {
+  height: 66%;
+}
+
+.key-photo {
+  color: var(--on-photo);
+}
+
+.key-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.key-photo span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1rem 2px 0.25rem;
+  border-bottom: 6px solid var(--result-colour, transparent);
+  background: linear-gradient(transparent, rgb(0 0 0 / 80%) 1rem);
+  font-size: var(--text-small);
+  line-height: 1.05;
+}
+
+.key-photo[aria-pressed='true'] {
+  outline: 4px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.key-photo[aria-pressed='true'] span {
+  padding-top: 0.25rem;
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.key-photo small {
+  display: block;
+  font-size: inherit;
+}
+
+.key-photo:disabled img {
+  filter: saturate(0.6) brightness(0.85);
+}
+
+.key-putts strong {
+  display: block;
+  font-size: var(--text-title);
+}
+
+.key-putts:disabled {
+  background: #c5d1ca;
+}
+
+.key-putts svg {
+  width: 90%;
+  height: 1rem;
+}

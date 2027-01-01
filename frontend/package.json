@@ -12,6 +12,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
     "@supabase/supabase-js": "^2.121.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

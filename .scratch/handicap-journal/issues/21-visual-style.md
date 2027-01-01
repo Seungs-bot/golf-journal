@@ -10,13 +10,13 @@
 
 **Note:** Do this before ticket 04, despite its number. The user must choose the look on a phone before this ticket can close.
 
-- [ ] The user has compared two or three different looks on the layout A stroke and putting screens, and their choice and reasons are recorded under `## Comments`
-- [ ] Colours, type, spacing and button styles are defined in one place in the frontend
-- [ ] Shared components cover what the next tickets need: buttons, form fields with error messages, lists, page headers, and the club, Stroke Result and putting buttons
+- [x] The user has compared two or three different looks on the layout A stroke and putting screens, and their choice and reasons are recorded under `## Comments`
+- [x] Colours, type, spacing and button styles are defined in one place in the frontend
+- [x] Shared components cover what the next tickets need: buttons, form fields with error messages, lists, page headers, and the club, Stroke Result and putting buttons
 - [ ] Text and buttons are readable in sunlight and large enough to tap with one thumb, and the stroke screen fits a 360 x 600 screen without scrolling
-- [ ] Each Stroke Result has its own colour and a text label, so colour is never the only cue
-- [ ] The sign-in screen from ticket 02 uses the chosen look
-- [ ] `CLAUDE.md` tells later sessions where the shared styles and components are and to use them
+- [x] Each Stroke Result has its own colour and a text label, so colour is never the only cue
+- [x] The sign-in screen from ticket 02 uses the chosen look
+- [x] `CLAUDE.md` tells later sessions where the shared styles and components are and to use them
 
 Recording Strokes stays in ticket 07. The sample screens here show the look and record nothing.
 
@@ -41,3 +41,11 @@ Recording Strokes stays in ticket 07. The sample screens here show the look and 
 - The looks: 1 Dawn (course photo behind the whole screen, white keys, lime highlight), 2 Tour (photo header, light mown-stripe ground, solid colour label under each photo), 3 Turf (sunlit course photo, dark keys, gold highlight).
 - The clubs are drawn, one picture per type of club, because free club photos show brands and do not match each other. Photos come from Pexels and Unsplash, whose licences allow use in the app without credit. Sources: `prototypes/visual-style/PHOTOS.md` on the branch.
 - Checked so far, in desktop Chrome: every screen fits 360 x 600 without scrolling and every button is at least 44 px each way. Not checked on a real phone or in sunlight.
+
+**Round 2 verdict (user, 2027-01-01):** Dawn, "for now". The user gave no reasons beyond the round 1 direction above, so the look may still change. It is kept in `frontend/src/ui/`, mostly as values in `theme.css`.
+
+**2027-01-01, agent:** Dawn is built into the app, including the sign-in screen. The sample stroke, putting, list and form screens are at `/samples` under `npm run dev`, and are left out of builds.
+
+- Changed from the prototype: the photo behind the screens is darker, so that all text on it has a contrast of at least 7:1. Stroke Results stay disabled until a club is chosen.
+- Checked in desktop Chrome: the stroke and putting screens fit 360 x 600 without scrolling, and every button is at least 44 px each way. Also checked: a refused sign-in, and the signed-in page with a made-up session.
+- To close the ticket, look at it on a phone outdoors and tick the last box. The README explains how to open the samples on a phone.

@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { api } from './api/client'
 import type { components } from './api/schema'
 import { auth, signInWithGoogle, useSession } from './auth'
+import { Button, ErrorAlert } from './ui/forms'
+import { Card, Page, WelcomeScreen } from './ui/layout'
 
 export default function App() {
   const session = useSession()
-  if (session === undefined) return <main>Loading…</main>
+  if (session === undefined) return <WelcomeScreen>Loading…</WelcomeScreen>
   if (session === null) return <SignIn />
   return <Home key={session.user.id} />
 }
@@ -16,16 +18,19 @@ function SignIn() {
     /[?#&]error=/.test(window.location.href),
   )
   return (
-    <main>
+    <WelcomeScreen>
       <h1>Golf Journal</h1>
-      <button
-        type="button"
+      <p>See where your strokes go.</p>
+      {failed && (
+        <ErrorAlert>Sign-in did not work. Please try again.</ErrorAlert>
+      )}
+      <Button
+        look="main"
         onClick={() => signInWithGoogle().catch(() => setFailed(true))}
       >
         Sign in with Google
-      </button>
-      {failed && <p role="alert">Sign-in did not work. Please try again.</p>}
-    </main>
+      </Button>
+    </WelcomeScreen>
   )
 }
 
@@ -50,21 +55,18 @@ function Home() {
   }, [attempt])
 
   return (
-    <main>
-      <h1>Golf Journal</h1>
-      {me && <p>Signed in as {me.name}</p>}
+    <Page title="Golf Journal">
+      {me && <Card>Signed in as {me.name}</Card>}
       {!me && !failed && <p>Loading…</p>}
       {failed && (
         <>
-          <p role="alert">Your details could not be loaded.</p>
-          <button type="button" onClick={() => setAttempt(attempt + 1)}>
+          <ErrorAlert>Your details could not be loaded.</ErrorAlert>
+          <Button look="main" onClick={() => setAttempt(attempt + 1)}>
             Try again
-          </button>
+          </Button>
         </>
       )}
-      <button type="button" onClick={() => auth.signOut({ scope: 'local' })}>
-        Sign out
-      </button>
-    </main>
+      <Button onClick={() => auth.signOut({ scope: 'local' })}>Sign out</Button>
+    </Page>
   )
 }
