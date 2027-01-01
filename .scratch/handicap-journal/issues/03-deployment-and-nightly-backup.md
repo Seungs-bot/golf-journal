@@ -10,13 +10,13 @@
 
 **Note:** The user must set up the GitHub repository, the Vercel account and the secrets. Confirm that the repository is private before any backup runs.
 
-- [ ] Frontend and backend are deployed as two Vercel projects from the one repository
-- [ ] Backend and database run in Singapore, and the backend uses Supabase's connection pooler
-- [ ] Google login works on the live address
+- [x] Frontend and backend are deployed as two Vercel projects from the one repository
+- [x] Backend and database run in Singapore, and the backend uses Supabase's connection pooler
+- [x] Google login works on the live address
 - [x] Database changes are applied to the live database by a documented step
 - [ ] A nightly GitHub Actions job in a private repository stores an encrypted database dump
 - [x] A backup has been restored into an empty database once, and the steps are documented
-- [ ] Everything fits the free plans
+- [x] Everything fits the free plans
 
 ## Comments
 
@@ -27,3 +27,7 @@
 - The backend turns prepared statements off. Against the live transaction pooler, they failed with `DuplicatePreparedStatement` as soon as clients shared a connection. No automated test covers this, because the tests have no pooler.
 - Backups include `auth.users` and `auth.identities`. User ids come from Supabase, so without these a golfer signing in to a restored database would get a new id and lose their history.
 - A `pg_dump` older than the live database's exact version (17.12) writes backups that cannot be restored. The job uses the newest `postgres:17` image each night.
+
+**2027-01-02, user:** Everything is done except the nightly backup, which is left off on purpose for now.
+
+**2027-01-02, agent:** Ticked the other boxes on the user's word, without checking the live site. To turn the backup on, follow "5. Turn on backups" in `docs/deployment.md`. Until then, lost data cannot be restored, and nothing stops Supabase pausing the project after about a week without activity.
