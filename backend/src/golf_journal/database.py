@@ -10,5 +10,5 @@ def _session(request: Request) -> Iterator[Session]:
         yield session
 
 
-Database = Annotated[Session, Depends(_session)]
+DatabaseSession = Annotated[Session, Depends(_session)]
 """One database session per request. Endpoints commit their own changes."""

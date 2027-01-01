@@ -29,3 +29,5 @@
 - A user's name is copied from Google at the first sign-in and then kept, even if it later changes in Google.
 - The frontend uses TypeScript 5.9 instead of 7, because the type generator does not support 7 yet.
 - `uv` is at `C:\Users\Admin\.local\bin` and on the user's PATH. Terminals opened before it was installed do not see it.
+- `tests/test_database.py` looks at the database directly, which is outside the spec's three test seams. The browser lock-out cannot be seen through the API. Later tickets should not treat it as an example: it already covers tables they add.
+- The lock-out covers tables, views and sequences, not database functions. A later migration that adds a function must lock it too.
